@@ -7,8 +7,11 @@
 #   ./start.sh verify    → Test-Suiten aller Exame fahren (make verify)
 #
 # Env-Variablen der Einzel-Prüfungen werden durchgereicht:
-#   EXAM_TIME=<sek>, EXAM_LANG=de|en, EXAM_CFLAGS="<flags>",
+#   EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
 #   EXAM_FORCE_LEVELn=<subject-name> (nur wenn das Subject existiert)
+# Aufgabensprache: Beim Start wird interaktiv nach DE/EN gefragt.
+#   Ist EXAM_LANG bereits gesetzt (z. B. `EXAM_LANG=en ./start.sh`),
+#   entfällt die Frage; ohne echtes Terminal gilt der Standard Deutsch.
 # =========================================================================
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,6 +19,24 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 C_DIR="$HERE/c_exam"
 PYB_DIR="$HERE/python_basic"
 PYM_DIR="$HERE/python_medium"
+
+# ---- Aufgabensprache (DE/EN) -------------------------------------------------
+# Interaktive Auswahl beim Start. Ist EXAM_LANG bereits in der Umgebung gesetzt,
+# wird die Frage übersprungen (z. B. für Skripte: EXAM_LANG=en ./start.sh).
+# Ohne echtes Terminal (Pipe/Umleitung) gilt einfach der Standard Deutsch.
+if [ -z "${EXAM_LANG:-}" ]; then
+    if [ -t 0 ]; then
+        printf '  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D): '
+        IFS= read -r lang_choice || lang_choice=""
+        case "$(printf '%s' "${lang_choice:-}" | tr '[:upper:]' '[:lower:]')" in
+            e*) EXAM_LANG=en ;;
+            *)  EXAM_LANG=de ;;
+        esac
+    else
+        EXAM_LANG=de
+    fi
+fi
+export EXAM_LANG
 
 menu() {
     echo ""
@@ -29,7 +50,7 @@ menu() {
     echo "   0) Beenden"
     echo "------------------------------------------------------------"
     echo "  (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)"
-    echo "  (Aufgabensprache: EXAM_LANG=en ./start.sh – Standard: Deutsch)"
+    echo "  (Aufgabensprache: ${EXAM_LANG} – wechseln: EXAM_LANG=en|de ./start.sh)"
     echo "============================================================"
     printf "  Auswahl: "
 }

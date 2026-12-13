@@ -34,7 +34,7 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - 🔁 **Unlimited attempts** per level — the exam only advances on a correct answer
 - 🎯 **Always exactly 100 points**, no matter how many levels an exam has
 - ⏱️ **3-hour global timer** + automatic live countdown in the last terminal row
-- 🌍 **DE / EN assignments** for every subject (`EXAM_LANG`)
+- 🌍 **DE / EN assignments** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
@@ -51,13 +51,8 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 ## 🚀 Quick start
 
 ```bash
-<<<<<<< HEAD
-git clone https://github.com/<your-user>/Exam_tester.git
+git clone https://github.com/JustinPorzig/Exam_tester.git
 cd Exam_tester
-=======
-git clone (https://github.com/JustinPorzig/Exam_tester.git)   # or download & unpack the ZIP
-cd exam-suite
->>>>>>> bf278c0be0516a9f091561d3878c64fbe41b80c5
 ./start.sh
 ```
 
@@ -66,6 +61,8 @@ cd exam-suite
 The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./start.sh verify`:
 
 ```text
+  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D): e
+
 ============================================================
   EXAM SUITE – Bitte Prüfung wählen:
 ============================================================
@@ -76,7 +73,7 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
    0) Beenden
 ------------------------------------------------------------
   (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)
-  (Aufgabensprache: EXAM_LANG=en ./start.sh – Standard: Deutsch)
+  (Aufgabensprache: en – wechseln: EXAM_LANG=en|de ./start.sh)
 ============================================================
   Auswahl:
 ```
@@ -86,20 +83,26 @@ Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify 
 ## 🌍 Switching the assignment language (DE/EN)
 
 Every subject ships its assignment in **German** (`assignment_de.txt`) and
-**English** (`assignment_en.txt`). The language is set with the environment
-variable `EXAM_LANG` — the default is **German** (`de`):
+**English** (`assignment_en.txt`).
 
-```bash
-EXAM_LANG=en ./start.sh        # menu, assignments in English
-EXAM_LANG=de ./start.sh        # menu, assignments in German (default)
-EXAM_LANG=en ./start.sh 1      # start the C exam directly, in English
+**Interactive (default):** `start.sh` asks once per run which language the
+assignments should use —
+
+```text
+  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D):
 ```
 
-Or export it once for the whole shell session:
+press **D** (or just Enter) for German, **E** for English. The choice applies to
+every exam started from that run.
+
+**Non-interactive:** set `EXAM_LANG` in the environment — when it is already set,
+the question is skipped (handy for scripts, CI, or direct exam starts):
 
 ```bash
-export EXAM_LANG=en
-./start.sh
+EXAM_LANG=en ./start.sh        # menu, assignments in English (no question)
+EXAM_LANG=de ./start.sh        # menu, assignments in German
+EXAM_LANG=en ./start.sh 1      # start the C exam directly, in English
+export EXAM_LANG=en && ./start.sh
 ```
 
 `start.sh` passes `EXAM_LANG` through to all three exams, and each sub-project
@@ -156,7 +159,7 @@ All variables are passed through by `start.sh` and work in every sub-project:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `EXAM_LANG` | `de` | assignment language (`de`/`en`) |
+| `EXAM_LANG` | `de` | assignment language (`de`/`en`) — `start.sh` asks interactively when unset |
 | `EXAM_TIME` | `10800` | overall timer in seconds (3 h) |
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
 | `EXAM_FORCE_LEVEL1..6` | – | force a specific subject directory (only if it exists) |
@@ -206,7 +209,6 @@ Exam_tester/
   English (`EXAM_LANG`).
 - Each sub-project is fully self-contained and has its own `README.md` with the
   list of its subjects and project-specific details.
-<<<<<<< HEAD
 
 ---
 
@@ -218,5 +220,3 @@ Exam_tester/
 not affiliated with the official 42 exam.*
 
 </div>
-=======
->>>>>>> bf278c0be0516a9f091561d3878c64fbe41b80c5
