@@ -1,40 +1,84 @@
-# Exam Suite — Three Exam Simulators in One Folder (C & Python)
+<div align="center">
 
-A self-contained collection of **three independent exam simulators** with a single
-selection launcher, modeled after the **42exam.net** exam ranks: the C pool,
-the Python Basic pool and the Python Medium pool.
-Every subdirectory is a complete, standalone project (`start_exam.sh` / `Makefile` /
-`run_tests.sh`) — you can also copy a single one elsewhere and use it
-on its own.
+# 🎓 Exam Suite
 
-| Folder | Exam | Levels | Language | Subjects |
+### Three self-contained 42-exam-style simulators — C · Python Basic · Python Medium
+
+[![Modeled after](https://img.shields.io/badge/modeled%20after-42exam.net-2c3e50?style=flat-square)](https://42exam.net)
+![C exam](https://img.shields.io/badge/C%20exam-41%20subjects-00599C?style=flat-square)
+![Python](https://img.shields.io/badge/Python-14%20%2B%207%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
+![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-lightgrey?style=flat-square)
+![Score](https://img.shields.io/badge/total%20score-always%20100-brightgreen?style=flat-square)
+
+</div>
+
+> **Every sub-project is fully standalone** — copy `c_exam/` (or either Python exam)
+> somewhere else and it keeps working on its own. The suite is modeled after the exam
+> ranks of [42exam.net](https://42exam.net): the C pool, the Python Basic pool and
+> the Python Medium pool.
+
+## 📚 What's inside
+
+| Folder | Exam | Levels | Score split | Subjects |
 |---|---|---|---|---|
-| `c_exam/` | **C Exam** | 4 | C | 41 |
-| `python_basic/` | **Python Basic Exam** | 6 | Python | 14 |
-| `python_medium/` | **Python Medium Exam** | 4 | Python | 7 |
+| `c_exam/` | **C Exam** | 4 | 4 × 25 = **100** | **41** |
+| `python_basic/` | **Python Basic Exam** | 6 | 4 × 17 + 2 × 16 = **100** | **14** |
+| `python_medium/` | **Python Medium Exam** | 4 | 4 × 25 = **100** | **7** |
 
-## Requirements
+Each sub-project ships with its own `README.md` (full subject list + project-specific details).
 
-- **bash** and standard coreutils (Linux, macOS, WSL)
+## ✨ Features
+
+- 🎲 **Random question per level** — levels unlock sequentially
+- 🔁 **Unlimited attempts** per level — the exam only advances on a correct answer
+- 🎯 **Always exactly 100 points**, no matter how many levels an exam has
+- ⏱️ **3-hour global timer** + automatic live countdown in the last terminal row
+- 🌍 **DE / EN assignments** for every subject (`EXAM_LANG`)
+- 🧮 **All-or-nothing grading** per question — every finished run saves a result file
+- 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
+- 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
+- ✅ **Built-in self-check** — `./start.sh verify` runs all 62 reference test suites
+
+## 🧰 Requirements
+
+- **bash** + standard coreutils (Linux, macOS, WSL)
 - **gcc** + **make** for the C exam
-- **Python ≥ 3.8** for the Python exams (no third-party packages needed)
-- A terminal with ANSI support for the live countdown (VS Code terminal, GNOME
-  Terminal, iTerm2, …). When output is piped or redirected, the timer stays silent.
+- **Python ≥ 3.8** for the Python exams (no third-party packages)
+- an ANSI-capable terminal for the live countdown (VS Code, GNOME Terminal, iTerm2, …) —
+  when output is piped or redirected, the timer stays silent
 
-## Quick start
+## 🚀 Quick start
 
 ```bash
-git clone <your-repo-url> exam-suite   # or download & unpack the ZIP
-cd exam-suite
+git clone https://github.com/<your-user>/Exam_tester.git
+cd Exam_tester
 ./start.sh
 ```
 
-The interactive menu offers: `1` = C Exam, `2` = Python Basic, `3` = Python Medium,
-`verify` = check all three environments, `0`/quit = exit. You can also start an exam
-directly without the menu: `./start.sh 1`, `./start.sh 2`, `./start.sh 3`,
-`./start.sh verify`.
+> Prefer a ZIP? *Code → Download ZIP* works just as well — unpack and run `./start.sh`.
 
-## Switching the assignment language (DE/EN)
+The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./start.sh verify`:
+
+```text
+============================================================
+  EXAM SUITE – Bitte Prüfung wählen:
+============================================================
+   1) C Exam         – 4 Level, C-Pool      (41 Subjects)
+   2) Python Basic   – 6 Level, Python-Pool (14 Subjects)
+   3) Python Medium  – 4 Level, Python-Pool (7 Subjects)
+   4) Test-Suiten aller Exame prüfen (verify)
+   0) Beenden
+------------------------------------------------------------
+  (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)
+  (Aufgabensprache: EXAM_LANG=en ./start.sh – Standard: Deutsch)
+============================================================
+  Auswahl:
+```
+
+Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify all three · `0`/`q` quit.
+
+## 🌍 Switching the assignment language (DE/EN)
 
 Every subject ships its assignment in **German** (`assignment_de.txt`) and
 **English** (`assignment_en.txt`). The language is set with the environment
@@ -58,12 +102,17 @@ accepts it directly as well (e.g. `EXAM_LANG=en c_exam/start_exam.sh`).
 Note: only the **assignments** switch language — the exam runtime messages
 (RICHTIG/FALSCH, GESAMT, timer line) are currently German.
 
-## What YOU have to do (how an exam run works)
+## 🎮 How an exam run works
+
+```text
+assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──▶ next level
+                                        └──▶ FALSCH ✗ ──▶ retry (unlimited)
+```
 
 1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1|2|3`).
    A live countdown appears automatically on the last terminal row.
 2. **Read** the assignment for level 1. It is shown in German or English — see
-   **Switching the assignment language** below (default `de`; every subject ships
+   **Switching the assignment language** above (default `de`; every subject ships
    both versions).
 3. **Write** your solution in the workspace path the exam prints for you
    (`state/work/levelN/<subject>/…`). The expected file name(s) are listed in the
@@ -75,7 +124,7 @@ Note: only the **assignments** switch language — the exam runtime messages
    automatically when it expires.
 6. Your **result** is written to `state/result_<timestamp>.txt`.
 
-## Rules (identical for all three exams)
+## 📏 Rules (identical for all three exams)
 
 - **The total score is always 100 — no matter how many levels** you pass
   (C: 4×25, Python Basic: 4×17+2×16, Python Medium: 4×25).
@@ -88,7 +137,7 @@ Note: only the **assignments** switch language — the exam runtime messages
 - `EXAM_FORCE_LEVELn=<subject>` forces a specific subject (only accepted if it
   exists) — useful for practicing or debugging a single exercise.
 
-## Live timer (automatic)
+## ⏱️ Live timer (automatic)
 
 The countdown starts **automatically with the exam** and runs as a status line on the
 last terminal row, refreshed **every second**:
@@ -96,7 +145,7 @@ last terminal row, refreshed **every second**:
 Your exam input is never affected — the status row is reserved via an ANSI scroll
 region, and the timer is killed cleanly when the exam ends (no orphan processes).
 
-## Environment variables
+## 🔧 Environment variables
 
 All variables are passed through by `start.sh` and work in every sub-project:
 
@@ -107,7 +156,7 @@ All variables are passed through by `start.sh` and work in every sub-project:
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
 | `EXAM_FORCE_LEVEL1..6` | – | force a specific subject directory (only if it exists) |
 
-## Verify your environment
+## ✅ Verify your environment
 
 ```bash
 ./start.sh verify
@@ -118,10 +167,13 @@ This runs the test suite of all three exams against the reference solutions in
 `PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`.
 Per project you can also run `make verify` (or `./run_tests.sh`) directly.
 
-## Project layout
+## 📁 Project layout
 
-```
-Exam_suite/
+<details>
+<summary>Directory tree (click to expand)</summary>
+
+```text
+Exam_tester/
 ├── start.sh                  # selection launcher (menu or direct args)
 ├── README.md
 ├── c_exam/            # C exam — see its README.md
@@ -136,7 +188,9 @@ Exam_suite/
 └── python_medium/     # Python Medium exam — same layout
 ```
 
-## Notes
+</details>
+
+## 📝 Notes
 
 - **Reference solutions** live in `refs/` (one per subject). They are legal
   learning examples — the Python harnesses intentionally do **not** enforce the
@@ -147,3 +201,14 @@ Exam_suite/
   English (`EXAM_LANG`).
 - Each sub-project is fully self-contained and has its own `README.md` with the
   list of its subjects and project-specific details.
+
+---
+
+<div align="center">
+
+**Good luck with your exams!** 🍀
+
+*Modeled after the exam ranks of [42exam.net](https://42exam.net) — built for practice,
+not affiliated with the official 42 exam.*
+
+</div>

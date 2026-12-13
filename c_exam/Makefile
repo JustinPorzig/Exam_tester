@@ -8,8 +8,6 @@ verify:
 exam:
 	./start_exam.sh
 
-## Live-Countdown in einem zweiten Terminal
-
 ## Arbeitsstände / Ergebnisse zurücksetzen
 clean:
 	rm -rf state/work state/exam.state state/result_*.txt

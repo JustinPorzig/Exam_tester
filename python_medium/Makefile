@@ -12,7 +12,6 @@ verify:
 exam:
 	./start_exam.sh
 
-
 clean:
 	rm -rf state
 	@echo "state/ geleert."
