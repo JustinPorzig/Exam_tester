@@ -24,13 +24,27 @@
 #define TL_UNUSED __attribute__((unused))
 
 static int tl_failures = 0;
-static int tl_total = 0;
+static int tl_passed = 0;
+
+/* UI-Sprache der Harness-Meldungen: EXAM_LANG=en (case-insensitive, alles was
+ * mit 'e' beginnt) → Englisch; sonst Deutsch. Gleiche Regel wie tester/exam.c. */
+static int TL_UNUSED tl_lang_en(void)
+{
+    const char *l = getenv("EXAM_LANG");
+    if (l == NULL)
+        return 0;
+    while (*l == ' ' || *l == '\t')
+        l++;
+    return (*l == 'e' || *l == 'E');
+}
 
 static void TL_UNUSED tl_alarm_handler(int sig)
 {
     (void)sig;
-    const char msg[] = "TIMEOUT: Testlauf abgebrochen (120sueberschreitung).\n";
-    ssize_t r = write(STDOUT_FILENO, msg, sizeof(msg) - 1);
+    static const char msg_de[] = "TIMEOUT: Testlauf abgebrochen (120sueberschreitung).\n";
+    static const char msg_en[] = "TIMEOUT: test run aborted (120 s exceeded).\n";
+    const char *msg = tl_lang_en() ? msg_en : msg_de;
+    ssize_t r = write(STDOUT_FILENO, msg, strlen(msg));
     (void)r;
     _exit(1);
 }
@@ -50,7 +64,7 @@ static const char *TL_UNUSED tl_safe(const char *s)
 static void TL_UNUSED tl_ok(const char *name)
 {
     printf("[OK]   %s\n", name);
-    tl_total++;
+    tl_passed++;
 }
 
 static void TL_UNUSED tl_fail(const char *name, const char *fmt, ...)
@@ -62,30 +76,34 @@ static void TL_UNUSED tl_fail(const char *name, const char *fmt, ...)
     printf("\n");
     va_end(ap);
     tl_failures++;
-    tl_total++;
 }
 
 static void TL_UNUSED tl_check_int(const char *name, long long got, long long expected)
 {
-    tl_total++;
     if (got == expected)
         tl_ok(name);
     else
     {
-        printf("[FAIL] %s: erwartet %lld, erhalten %lld\n", name, expected, got);
+        if (tl_lang_en())
+            printf("[FAIL] %s: expected %lld, got %lld\n", name, expected, got);
+        else
+            printf("[FAIL] %s: erwartet %lld, erhalten %lld\n", name, expected, got);
         tl_failures++;
     }
 }
 
 static void TL_UNUSED tl_check_str(const char *name, const char *got, const char *expected)
 {
-    tl_total++;
     if (got != NULL && strcmp(got, expected) == 0)
         tl_ok(name);
     else
     {
-        printf("[FAIL] %s: erwartet <<%s>>, erhalten <<%s>>\n",
-               name, tl_safe(expected), tl_safe(got));
+        if (tl_lang_en())
+            printf("[FAIL] %s: expected <<%s>>, got <<%s>>\n",
+                   name, tl_safe(expected), tl_safe(got));
+        else
+            printf("[FAIL] %s: erwartet <<%s>>, erhalten <<%s>>\n",
+                   name, tl_safe(expected), tl_safe(got));
         tl_failures++;
     }
 }
@@ -93,12 +111,14 @@ static void TL_UNUSED tl_check_str(const char *name, const char *got, const char
 static void TL_UNUSED tl_check_mem(const char *name, const void *got,
                                    const void *expected, size_t n)
 {
-    tl_total++;
     if (got != NULL && memcmp(got, expected, n) == 0)
         tl_ok(name);
     else
     {
-        printf("[FAIL] %s: Speicher ungleich (%zu Bytes)\n", name, n);
+        if (tl_lang_en())
+            printf("[FAIL] %s: memory mismatch (%zu bytes)\n", name, n);
+        else
+            printf("[FAIL] %s: Speicher ungleich (%zu Bytes)\n", name, n);
         tl_failures++;
     }
 }
@@ -144,7 +164,6 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
                                   char *const av[], const char *expected)
 {
     int pfd[2];
-    tl_total++;
     if (pipe(pfd) < 0)
     {
         perror("pipe");
@@ -181,8 +200,12 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
                    (WIFEXITED(status) && WEXITSTATUS(status) == 127);
     if (crashed && expected != NULL && len == 0)
     {
-        printf("[FAIL] %s: Kandidaten-Programm abgestuerzt/nicht ausgefuehrt (Status %d)\n",
-               name, status);
+        if (tl_lang_en())
+            printf("[FAIL] %s: candidate program crashed / was not executed (status %d)\n",
+                   name, status);
+        else
+            printf("[FAIL] %s: Kandidaten-Programm abgestuerzt/nicht ausgefuehrt (Status %d)\n",
+                   name, status);
         free(out);
         tl_failures++;
         return;
@@ -196,8 +219,12 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
             tl_ok(name);
         else
         {
-            printf("[FAIL] %s: stdout erwartet <<%s>> (%zu Bytes), erhalten <<%s>> (%zu Bytes)\n",
-                   name, tl_safe(expected), explen, tl_safe(out), len);
+            if (tl_lang_en())
+                printf("[FAIL] %s: stdout expected <<%s>> (%zu bytes), got <<%s>> (%zu bytes)\n",
+                       name, tl_safe(expected), explen, tl_safe(out), len);
+            else
+                printf("[FAIL] %s: stdout erwartet <<%s>> (%zu Bytes), erhalten <<%s>> (%zu Bytes)\n",
+                       name, tl_safe(expected), explen, tl_safe(out), len);
             tl_failures++;
         }
     }
@@ -253,9 +280,14 @@ static TL_UNUSED char *tl_capture(void (*fn)(void *))
 /* Am Ende jedes Harnesses: Zusammenfassung + Exitcode. */
 static int TL_UNUSED tl_summary(void)
 {
-    printf("---\n%s: %d/%d Tests bestanden\n",
-           (tl_failures == 0) ? "ERFOLG" : "FEHLGESCHLAGEN",
-           tl_total - tl_failures, tl_total);
+    if (tl_lang_en())
+        printf("---\n%s: %d/%d tests passed\n",
+               (tl_failures == 0) ? "SUCCESS" : "FAILED",
+               tl_passed, tl_passed + tl_failures);
+    else
+        printf("---\n%s: %d/%d Tests bestanden\n",
+               (tl_failures == 0) ? "ERFOLG" : "FEHLGESCHLAGEN",
+               tl_passed, tl_passed + tl_failures);
     return (tl_failures == 0) ? 0 : 1;
 }
 

@@ -14,6 +14,8 @@ import sys
 
 _passed = 0
 _failed = 0
+# UI-Sprache der Meldungen: EXAM_LANG=en (case-insensitive, beginnt mit 'e') → Englisch.
+_LANG_EN = (os.environ.get("EXAM_LANG") or "").strip().lower().startswith("e")
 
 
 def load_candidate(path):
@@ -21,7 +23,9 @@ def load_candidate(path):
     path = os.path.abspath(path)
     spec = importlib.util.spec_from_file_location("candidate_under_test", path)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"Kann Kandidaten nicht laden: {path}")
+        raise RuntimeError(
+            f"Cannot load candidate file: {path}" if _LANG_EN
+            else f"Kann Kandidaten nicht laden: {path}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -33,8 +37,12 @@ def resolve_func(mod, *names):
         f = getattr(mod, n, None)
         if callable(f):
             return f
-    sys.stderr.write(
-        f"FEHLER: Keine der Funktionen {list(names)} im Kandidaten-Modul gefunden.\n")
+    if _LANG_EN:
+        sys.stderr.write(
+            f"ERROR: none of the functions {list(names)} found in the candidate module.\n")
+    else:
+        sys.stderr.write(
+            f"FEHLER: Keine der Funktionen {list(names)} im Kandidaten-Modul gefunden.\n")
     sys.exit(1)
 
 
@@ -52,8 +60,8 @@ def check(desc, got, expected):
     else:
         _failed += 1
         print(f"  FAIL : {desc}")
-        print(f"         erwartet: {expected!r}")
-        print(f"         erhalten: {got!r}")
+        print(f"         {'expected' if _LANG_EN else 'erwartet'}: {expected!r}")
+        print(f"         {'got' if _LANG_EN else 'erhalten'}: {got!r}")
 
 
 def fail(desc):
@@ -83,7 +91,8 @@ def report(name):
     """Gibt die Zusammenfassung aus und beendet mit passendem Exit-Code."""
     total = _passed + _failed
     if _failed == 0:
-        print(f"PASS: {name}  ({total} Tests ok)")
+        print(f"PASS: {name}  ({total} {'tests ok' if _LANG_EN else 'Tests ok'})")
         sys.exit(0)
-    print(f"FAIL: {name}  ({_passed}/{total} Tests ok, {_failed} Fehler)")
+    print(f"FAIL: {name}  ({_passed}/{total} {'tests ok' if _LANG_EN else 'Tests ok'},"
+          f" {_failed} {'errors' if _LANG_EN else 'Fehler'})")
     sys.exit(1)

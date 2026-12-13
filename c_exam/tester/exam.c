@@ -519,7 +519,21 @@ int main(int argc, char **argv)
     g_start_mono = mono_now();
 
     const char *env_lang = getenv("EXAM_LANG");
-    const char *lang = (env_lang != NULL && env_lang[0] != '\0') ? env_lang : "de";
+    /* Auf exakt "en"/"de" normalisieren: case-insensitive, alles was mit 'e'
+     * beginnt zählt als Englisch (sonst würde assignment_EN.txt gesucht und
+     * die UI bliebe Deutsch). */
+    char lang_buf[64];
+    size_t li = 0;
+    if (env_lang != NULL)
+    {
+        for (; env_lang[li] != '\0' && li + 1 < sizeof(lang_buf); li++)
+        {
+            char c = env_lang[li];
+            lang_buf[li] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        }
+        lang_buf[li] = '\0';
+    }
+    const char *lang = (lang_buf[0] == 'e') ? "en" : "de";
     g_lang_en = (strcmp(lang, "en") == 0);
     g_color = isatty(STDOUT_FILENO) && getenv("NO_COLOR") == NULL;
     {

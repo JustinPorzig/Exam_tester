@@ -8,7 +8,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # UI-Sprache der Statuszeile/Fehlermeldungen (EXAM_LANG kommt von start.sh; Default: de)
 EXAM_LANG="${EXAM_LANG:-de}"
-if [ "$EXAM_LANG" = "en" ]; then
+# Case-insensitiv normalisieren: alles, was mit 'e' beginnt, zählt als Englisch.
+_ll=$(printf '%s' "$EXAM_LANG" | tr '[:upper:]' '[:lower:]')
+case "$_ll" in e*) _lang_en=1 ;; *) _lang_en=0 ;; esac
+if [ "$_lang_en" = "1" ]; then
     T_TIMELEFT="⏳ Time left: %02d:%02d:%02d | Level %s/%s graded | Points: %s/100"
     T_WAITING="⏳ Waiting for exam start …"
     T_MISSING="Error: gcc is not installed."

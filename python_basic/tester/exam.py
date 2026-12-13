@@ -276,8 +276,11 @@ def main():
     global g_root, g_limit, g_start, g_score, g_lang_en, g_color, g_clear
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))
-    lang = os.environ.get("EXAM_LANG") or "de"
-    g_lang_en = lang.strip().lower().startswith("e")
+    # Auf exakt "en"/"de" normalisieren: case-insensitive, beginnt mit 'e' → Englisch
+    # (sonst würde assignment_EN.txt gesucht und fände sich nie).
+    _raw_lang = (os.environ.get("EXAM_LANG") or "").strip().lower()
+    lang = "en" if _raw_lang.startswith("e") else "de"
+    g_lang_en = (lang == "en")
     g_color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
     g_clear = sys.stdout.isatty() and os.environ.get("EXAM_CLEAR_SCREEN", "1") != "0"
     try:

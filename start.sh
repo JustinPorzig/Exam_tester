@@ -57,6 +57,14 @@ if [ -z "${EXAM_LANG:-}" ]; then
         EXAM_LANG=de
     fi
 fi
+# Auf exakt en|de normalisieren (case-insensitive; e* → en) – so bekommen Menü
+# und alle Kindprozesse (start_exam.sh, Prüfungs-Controller, Harnesses) einen
+# sauberen Wert.
+_ll=$(printf '%s' "${EXAM_LANG:-de}" | tr '[:upper:]' '[:lower:]')
+case "$_ll" in
+    e*) EXAM_LANG=en ;;
+    *)  EXAM_LANG=de ;;
+esac
 export EXAM_LANG
 
 menu() {
