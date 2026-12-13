@@ -6,7 +6,19 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-command -v gcc >/dev/null 2>&1 || { echo "Fehler: gcc ist nicht installiert." >&2; exit 1; }
+# UI-Sprache der Statuszeile/Fehlermeldungen (EXAM_LANG kommt von start.sh; Default: de)
+EXAM_LANG="${EXAM_LANG:-de}"
+if [ "$EXAM_LANG" = "en" ]; then
+    T_TIMELEFT="⏳ Time left: %02d:%02d:%02d | Level %s/%s graded | Points: %s/100"
+    T_WAITING="⏳ Waiting for exam start …"
+    T_MISSING="Error: gcc is not installed."
+else
+    T_TIMELEFT="⏳ Verbleibende Zeit: %02d:%02d:%02d | Level %s/%s bewertet | Punkte: %s/100"
+    T_WAITING="⏳ Warte auf Prüfungsstart …"
+    T_MISSING="Fehler: gcc ist nicht installiert."
+fi
+
+command -v gcc >/dev/null 2>&1 || { echo "$T_MISSING" >&2; exit 1; }
 
 gcc -Wall -Wextra -Werror -O2 -o "$ROOT/tester/exam" "$ROOT/tester/exam.c"
 mkdir -p "$ROOT/state"
@@ -34,10 +46,11 @@ timer_loop() {
             level=$(sed -n 4p "$state")
             remain=$(( start + limit - $(date +%s) ))
             [ "$remain" -gt 0 ] || remain=0
-            printf '\033[s\033[%d;1H\033[K⏳ Verbleibende Zeit: %02d:%02d:%02d | Level %s/%s bewertet | Punkte: %s/100\033[u' \
-                "$rows" $((remain / 3600)) $((remain % 3600 / 60)) $((remain % 60)) "$level" "$total" "$score"
+            local status
+            status=$(printf "$T_TIMELEFT" $((remain / 3600)) $((remain % 3600 / 60)) $((remain % 60)) "$level" "$total" "$score")
+            printf '\033[s\033[%d;1H\033[K%s\033[u' "$rows" "$status"
         else
-            printf '\033[s\033[%d;1H\033[K⏳ Warte auf Prüfungsstart …\033[u' "$rows"
+            printf '\033[s\033[%d;1H\033[K%s\033[u' "$rows" "$T_WAITING"
         fi
         sleep 1
     done

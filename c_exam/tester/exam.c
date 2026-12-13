@@ -46,6 +46,10 @@ static int g_levels_done = 0;
 static time_t g_start_wall = 0;
 static double g_start_mono = 0;
 static volatile sig_atomic_t g_time_up = 0;
+/* UI-Sprache: 0 = Deutsch, 1 = Englisch – wird in main() aus EXAM_LANG gesetzt. */
+static int g_lang_en = 0;
+/* Wählt einen UI-Text zur Laufzeit (Deutsch/Englisch). */
+#define TR(de, en) (g_lang_en ? (en) : (de))
 
 static double mono_now(void)
 {
@@ -85,14 +89,18 @@ static void on_alarm(int sig)
 {
     (void)sig;
     g_time_up = 1;
-    const char msg[] =
-        "\n============================================================\n"
-        "⏰  ZEIT ABGELAUFEN! Die 3-Stunden-Frist ist abgelaufen.\n"
-        "    Die Prüfung wird beendet. Nicht beantwortete Fragen: 0 Punkte.\n"
-        "============================================================\n";
-    ssize_t r = write(STDOUT_FILENO, msg, sizeof(msg) - 1);
+    const char *msg =
+        TR("\n============================================================\n"
+           "⏰  ZEIT ABGELAUFEN! Die 3-Stunden-Frist ist abgelaufen.\n"
+           "    Die Prüfung wird beendet. Nicht beantwortete Fragen: 0 Punkte.\n"
+           "============================================================\n",
+           "\n============================================================\n"
+           "⏰  TIME'S UP! The time limit has expired.\n"
+           "    The exam is being terminated. Unanswered questions: 0 points.\n"
+           "============================================================\n");
+    ssize_t r = write(STDOUT_FILENO, msg, strlen(msg));
     (void)r;
-    write_state("ZEIT ABGELAUFEN");
+    write_state(TR("ZEIT ABGELAUFEN", "TIME'S UP"));
     _exit(3);
 }
 
@@ -156,7 +164,8 @@ static void print_assignment(const char *lang, const char *dir)
     FILE *f = fopen(path, "r");
     if (f == NULL)
     {
-        printf("(Aufgabe nicht gefunden: %s)\n", path);
+        printf(TR("(Aufgabe nicht gefunden: %s)\n",
+                  "(Assignment not found: %s)\n"), path);
         return;
     }
     char line[1024];
@@ -246,8 +255,10 @@ static void wipe_old_attempt(const char *state_dir)
         }
         closedir(d);
     }
-    printf("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
-           "state/exam.state, %d Result-Datei(en).\n", nres);
+    printf(TR("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
+              "state/exam.state, %d Result-Datei(en).\n",
+              "Old exam state wiped (new attempt): state/work, "
+              "state/exam.state, %d result file(s).\n"), nres);
 }
 
 /* Bewertet einen Kandidaten.
@@ -270,10 +281,12 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
         snprintf(cmd, sizeof(cmd),
                  "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" 2>&1",
                  cflags, g_root, test_bin, harness);
-        printf("\n>>> Kompiliere Harness ...\n");
+        printf(TR("\n>>> Kompiliere Harness ...\n",
+                  "\n>>> Compiling harness ...\n"));
         if (run_shell(cmd) != 0)
         {
-            printf(">>> Harness-Kompilierung fehlgeschlagen.\n");
+            printf(TR(">>> Harness-Kompilierung fehlgeschlagen.\n",
+                      ">>> Harness compilation failed.\n"));
             return 0;
         }
         /* 2) Kandidaten-Programm kompilieren (alle *.c im Workspace) */
@@ -281,10 +294,12 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
         snprintf(cand, sizeof(cand), "%s/candidate", ws);
         snprintf(cmd, sizeof(cmd),
                  "gcc %s -o \"%s\" \"%s\"/*.c 2>&1", cflags, cand, ws);
-        printf("\n>>> Kompiliere Kandidaten ...\n");
+        printf(TR("\n>>> Kompiliere Kandidaten ...\n",
+                  "\n>>> Compiling candidate ...\n"));
         if (run_shell(cmd) != 0)
         {
-            printf(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n");
+            printf(TR(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n",
+                      ">>> Compilation failed – 0 points.\n"));
             return 0;
         }
         /* 3) Tests fahren */
@@ -297,10 +312,12 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
         snprintf(cmd, sizeof(cmd),
                  "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" \"%s\"/*.c 2>&1",
                  cflags, g_root, test_bin, harness, ws);
-        printf("\n>>> Kompiliere Kandidat + Harness ...\n");
+        printf(TR("\n>>> Kompiliere Kandidat + Harness ...\n",
+                  "\n>>> Compiling candidate + harness ...\n"));
         if (run_shell(cmd) != 0)
         {
-            printf(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n");
+            printf(TR(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n",
+                      ">>> Compilation failed – 0 points.\n"));
             return 0;
         }
         snprintf(cmd, sizeof(cmd), "\"%s\"", test_bin);
@@ -312,14 +329,20 @@ static void banner(void)
 {
     printf("\n");
     printf("============================================================\n");
-    printf("   RANK 02 – C EXAM  (Prüfungsumgebung)\n");
+    printf("   RANK 02 – C EXAM  %s\n",
+           TR("(Prüfungsumgebung)", "(exam environment)"));
     printf("============================================================\n");
-    printf("  Regeln:\n");
-    printf("   - 4 Level, pro Level genau 1 Frage (zufällig aus dem Pool)\n");
-    printf("   - Die nächste Frage wird erst NACH der Bewertung freigegeben\n");
-    printf("   - Unendlich viele Versuche pro Level – erst bei RICHTIG weiter\n");
-    printf("   - Gesamttimer: %ld Sekunden für alle 4 Fragen\n", g_limit);
-    printf("   - %d Punkte pro Frage, %d gesamt – keine Teillösungen\n",
+    printf("  %s\n", TR("Regeln:", "Rules:"));
+    printf("   - %s\n", TR("4 Level, pro Level genau 1 Frage (zufällig aus dem Pool)",
+                           "4 levels, exactly 1 question per level (random from the pool)"));
+    printf("   - %s\n", TR("Die nächste Frage wird erst NACH der Bewertung freigegeben",
+                           "The next question is unlocked only AFTER grading"));
+    printf("   - %s\n", TR("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
+                           "Unlimited attempts per level – advance only on CORRECT"));
+    printf(TR("   - Gesamttimer: %ld Sekunden für alle 4 Fragen\n",
+              "   - Overall timer: %ld seconds for all 4 questions\n"), g_limit);
+    printf(TR("   - %d Punkte pro Frage, %d gesamt – keine Teillösungen\n",
+              "   - %d points per question, %d total – no partial solutions\n"),
            POINTS_PER_QUESTION, POINTS_PER_QUESTION * NUM_LEVELS);
     printf("============================================================\n\n");
 }
@@ -328,7 +351,8 @@ int main(int argc, char **argv)
 {
     if (argc < 2)
     {
-        fprintf(stderr, "Benutzung: %s <root-dir>\n", argv[0]);
+        fprintf(stderr, TR("Benutzung: %s <root-dir>\n",
+                           "Usage: %s <root-dir>\n"), argv[0]);
         return 2;
     }
     g_root = argv[1];
@@ -337,6 +361,7 @@ int main(int argc, char **argv)
 
     const char *env_lang = getenv("EXAM_LANG");
     const char *lang = (env_lang != NULL && env_lang[0] != '\0') ? env_lang : "de";
+    g_lang_en = (strcmp(lang, "en") == 0);
     const char *env_time = getenv("EXAM_TIME");
     if (env_time != NULL && env_time[0] != '\0')
         g_limit = strtol(env_time, NULL, 10);
@@ -372,7 +397,8 @@ int main(int argc, char **argv)
     {
         if (g_time_up || time_left() <= 0)
         {
-            printf("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.\n");
+            printf(TR("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.\n",
+                     "\n⏰ Time's up – remaining questions: 0 points.\n"));
             break;
         }
         char left[32];
@@ -384,7 +410,8 @@ int main(int argc, char **argv)
         int n = list_subdirs(level_dir, names[level - 1], 64);
         if (n == 0)
         {
-            printf("Keine Subjects in %s – Level %d übersprungen.\n", level_dir, level);
+            printf(TR("Keine Subjects in %s – Level %d übersprungen.\n",
+                      "No subjects in %s – level %d skipped.\n"), level_dir, level);
             continue;
         }
 
@@ -400,7 +427,9 @@ int main(int argc, char **argv)
             if (stat(check, &st) == 0 && S_ISDIR(st.st_mode))
                 chosen = force;
             else
-                printf("Achtung: %s='%s' nicht gefunden – Zufall.\n", force_var, force);
+                printf(TR("Achtung: %s='%s' nicht gefunden – Zufall.\n",
+                          "Warning: %s='%s' not found – using random.\n"),
+                       force_var, force);
         }
         if (chosen == NULL)
             chosen = names[level - 1][rand() % n];
@@ -422,7 +451,8 @@ int main(int argc, char **argv)
         snprintf(cand_file, sizeof(cand_file), "%s/candidate_file", ex_dir);
 
         printf("\n============================================================\n");
-        printf("  LEVEL %d/4 – Aufgabe: %s   (verbleibende Zeit: %s)\n",
+        printf(TR("  LEVEL %d/4 – Aufgabe: %s   (verbleibende Zeit: %s)\n",
+                  "  LEVEL %d/4 – Question: %s   (time left: %s)\n"),
                level, chosen, left);
         printf("============================================================\n\n");
         print_assignment(lang, ex_dir);
@@ -433,13 +463,16 @@ int main(int argc, char **argv)
         ensure_candidate_files(ws, cand_file);
 
         printf("\n------------------------------------------------------------\n");
-        printf("  Arbeitsverzeichnis : %s\n", ws);
-        printf("  Deine Datei(en)    : %s\n", chosen);
-        printf("  Typ                : %s\n", type);
+        printf(TR("  Arbeitsverzeichnis : %s\n", "  Work directory     : %s\n"), ws);
+        printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
+        printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
         printf("------------------------------------------------------------\n");
-        printf("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.\n");
-        printf("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG\n");
-        printf("  geht es zum nächsten Level.\n");
+        printf(TR("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.\n",
+                  "  Write code, then ENTER = grade.  'q'+ENTER = quit.\n"));
+        printf(TR("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG\n"
+                  "  geht es zum nächsten Level.\n",
+                  "  On WRONG: unlimited retries – only on CORRECT\n"
+                  "  do you advance to the next level.\n"));
 
         char input[256];
         int abort_exam = 0;
@@ -450,7 +483,8 @@ int main(int argc, char **argv)
         {
             if (g_time_up || time_left() <= 0)
             {
-                printf("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.\n");
+                printf(TR("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.\n",
+                         "\n⏰ Time's up – remaining questions: 0 points.\n"));
                 timeout_hit = 1;
                 break;
             }
@@ -477,23 +511,30 @@ int main(int argc, char **argv)
             {
                 g_score += POINTS_PER_QUESTION;
                 g_levels_done++;
-                snprintf(level_results[level - 1], 256, "%s: %d/%d Punkte",
-                         chosen, POINTS_PER_QUESTION, POINTS_PER_QUESTION);
+                snprintf(level_results[level - 1], 256, "%s: %d/%d %s",
+                         chosen, POINTS_PER_QUESTION, POINTS_PER_QUESTION,
+                         TR("Punkte", "points"));
             }
             write_state(chosen);
 
             fmt_left(left, sizeof(left));
-            printf("\n>>> Bewertung: %s  |  Versuch: %d  |  Gesamt: %d/%d  |  Zeit übrig: %s\n",
-                   passed ? "RICHTIG ✓" : "FALSCH ✗",
-                   attempts, g_score, POINTS_PER_QUESTION * NUM_LEVELS, left);
+            printf("\n>>> %s: %s  |  %s: %d  |  %s: %d/%d  |  %s: %s\n",
+                   TR("Bewertung", "Grading"),
+                   passed ? TR("RICHTIG ✓", "CORRECT ✓") : TR("FALSCH ✗", "WRONG ✗"),
+                   TR("Versuch", "Attempt"), attempts,
+                   TR("Gesamt", "Total"), g_score, POINTS_PER_QUESTION * NUM_LEVELS,
+                   TR("Zeit übrig", "Time left"), left);
             if (passed)
                 break;
-            printf(">>> FALSCH – Code überarbeiten und ENTER für den nächsten\n");
-            printf("    Versuch drücken (unendlich viele Versuche pro Level).\n");
+            printf(TR(">>> FALSCH – Code überarbeiten und ENTER für den nächsten\n"
+                      "    Versuch drücken (unendlich viele Versuche pro Level).\n",
+                      ">>> WRONG – revise your code and press ENTER for the next\n"
+                      "    attempt (unlimited attempts per level).\n"));
         }
         if (abort_exam)
         {
-            printf("\nPrüfung abgebrochen. Verbleibende Fragen: 0 Punkte.\n");
+            printf(TR("\nPrüfung abgebrochen. Verbleibende Fragen: 0 Punkte.\n",
+                     "\nExam aborted. Remaining questions: 0 points.\n"));
             break;
         }
         if (timeout_hit)
@@ -509,20 +550,24 @@ int main(int argc, char **argv)
     FILE *rf = fopen(result_path, "w");
     if (rf != NULL)
     {
-        fprintf(rf, "Rank 02 C Exam – Ergebnis %s\n", stamp);
+        fprintf(rf, TR("Rank 02 C Exam – Ergebnis %s\n",
+                       "Rank 02 C Exam – Result %s\n"), stamp);
         for (int i = 0; i < NUM_LEVELS; i++)
             fprintf(rf, "  Level %d: %s\n", i + 1, level_results[i]);
-        fprintf(rf, "  GESAMT: %d/%d Punkte\n", g_score, POINTS_PER_QUESTION * NUM_LEVELS);
+        fprintf(rf, TR("  GESAMT: %d/%d Punkte\n", "  TOTAL: %d/%d points\n"),
+                g_score, POINTS_PER_QUESTION * NUM_LEVELS);
         fclose(rf);
     }
 
     printf("\n============================================================\n");
-    printf("  PRÜFUNG BEENDET\n");
+    printf("  %s\n", TR("PRÜFUNG BEENDET", "EXAM FINISHED"));
     for (int i = 0; i < NUM_LEVELS; i++)
         printf("   Level %d: %s\n", i + 1, level_results[i]);
-    printf("  GESAMT: %d/%d Punkte\n", g_score, POINTS_PER_QUESTION * NUM_LEVELS);
-    printf("  Ergebnis gespeichert in: %s\n", result_path);
+    printf(TR("  GESAMT: %d/%d Punkte\n", "  TOTAL: %d/%d points\n"),
+           g_score, POINTS_PER_QUESTION * NUM_LEVELS);
+    printf(TR("  Ergebnis gespeichert in: %s\n", "  Result saved to: %s\n"),
+           result_path);
     printf("============================================================\n");
-    write_state("BEENDET");
+    write_state(TR("BEENDET", "FINISHED"));
     return 0;
 }

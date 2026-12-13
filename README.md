@@ -34,7 +34,7 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - 🔁 **Unlimited attempts** per level — the exam only advances on a correct answer
 - 🎯 **Always exactly 100 points**, no matter how many levels an exam has
 - ⏱️ **3-hour global timer** + automatic live countdown in the last terminal row
-- 🌍 **DE / EN assignments** for every subject — interactive choice at startup (`EXAM_LANG` override)
+- 🌍 **DE / EN assignments + UI texts** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
@@ -80,7 +80,7 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
 
 Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify all three · `0`/`q` quit.
 
-## 🌍 Switching the assignment language (DE/EN)
+## 🌍 Switching the language (DE/EN)
 
 Every subject ships its assignment in **German** (`assignment_de.txt`) and
 **English** (`assignment_en.txt`).
@@ -107,8 +107,10 @@ export EXAM_LANG=en && ./start.sh
 
 `start.sh` passes `EXAM_LANG` through to all three exams, and each sub-project
 accepts it directly as well (e.g. `EXAM_LANG=en c_exam/start_exam.sh`).
-Note: only the **assignments** switch language — the exam runtime messages
-(RICHTIG/FALSCH, GESAMT, timer line) are currently German.
+Note: the language choice also switches all **UI texts** — start-menu, exam
+banner/rules, grading lines (CORRECT/WRONG, TOTAL), the timer status line and
+the final summary follow `EXAM_LANG` (e.g. `EXAM_LANG=en ./start.sh 1` starts
+the C exam directly with an English prompt and English UI).
 
 ## 🎮 How an exam run works
 

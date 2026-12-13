@@ -40,6 +40,12 @@ g_limit = DEFAULT_TIME
 g_start = 0
 g_score = 0
 g_time_up = False
+g_lang_en = False  # UI-Sprache (Englisch) – wird in main() aus EXAM_LANG gesetzt
+
+
+def tr(de, en):
+    """Wählt einen UI-Text zur Laufzeit: Deutsch oder Englisch."""
+    return en if g_lang_en else de
 
 
 def on_alarm(signum, frame):
@@ -73,7 +79,8 @@ def list_subdirs(d):
 def print_assignment(lang, ex_dir):
     path = os.path.join(ex_dir, f"assignment_{lang}.txt")
     if not os.path.isfile(path):
-        print(f"(Aufgabe nicht gefunden: {path})")
+        print(tr(f"(Aufgabe nicht gefunden: {path})",
+                 f"(Assignment not found: {path})"))
         return
     with open(path, encoding="utf-8") as f:
         sys.stdout.write(f.read())
@@ -116,23 +123,29 @@ def grade(ex_dir, ws, cand_path):
             print(out.rstrip())
         return r.returncode == 0
     except subprocess.TimeoutExpired:
-        print(">>> Timeout nach 300 Sekunden – 0 Punkte.")
+        print(tr(">>> Timeout nach 300 Sekunden – 0 Punkte.",
+                 ">>> Timeout after 300 seconds – 0 points."))
         return False
 
 
 def banner(num_levels):
     print("\n============================================================")
-    print("   RANK-0x – PYTHON EXAM  (Prüfungsumgebung)")
+    print("   RANK-0x – PYTHON EXAM  %s"
+          % tr("(Prüfungsumgebung)", "(exam environment)"))
     print("============================================================")
-    print("  Regeln:")
-    print("   - %d Level, pro Level genau 1 Frage (zufällig aus dem Pool)" % num_levels)
-    print("   - Die nächste Frage wird erst NACH der Bewertung freigegeben")
-    print("   - Unendlich viele Versuche pro Level – erst bei RICHTIG weiter")
-    print("   - Gesamttimer: %d Sekunden für alle %d Fragen" % (g_limit, num_levels))
+    print("  %s" % tr("Regeln:", "Rules:"))
+    print("   - %s" % tr("%d Level, pro Level genau 1 Frage (zufällig aus dem Pool)" % num_levels,
+                         "%d levels, exactly 1 question per level (random from the pool)" % num_levels))
+    print("   - %s" % tr("Die nächste Frage wird erst NACH der Bewertung freigegeben",
+                         "The next question is unlocked only AFTER grading"))
+    print("   - %s" % tr("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
+                         "Unlimited attempts per level – advance only on CORRECT"))
+    print("   - %s" % tr("Gesamttimer: %d Sekunden für alle %d Fragen" % (g_limit, num_levels),
+                         "Overall timer: %d seconds for all %d questions" % (g_limit, num_levels)))
     pts = level_points(num_levels)
     desc = str(pts[0]) if len(set(pts)) == 1 else "%d–%d" % (min(pts), max(pts))
-    print("   - %s Punkte pro Frage, %d gesamt – keine Teillösungen"
-          % (desc, TOTAL_POINTS))
+    print("   - %s" % tr("%s Punkte pro Frage, %d gesamt – keine Teillösungen" % (desc, TOTAL_POINTS),
+                         "%s points per question, %d total – no partial solutions" % (desc, TOTAL_POINTS)))
     print("============================================================\n")
 
 def wipe_old_attempt(state_dir):
@@ -148,15 +161,18 @@ def wipe_old_attempt(state_dir):
     for f in glob.glob(os.path.join(state_dir, "result_*.txt")):
         os.remove(f)
         n += 1
-    print("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
-          "state/exam.state, %d Result-Datei(en)." % n)
+    print(tr("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
+             "state/exam.state, %d Result-Datei(en)." % n,
+             "Old exam state wiped (new attempt): state/work, "
+             "state/exam.state, %d result file(s)." % n))
 
 
 def main():
-    global g_root, g_limit, g_start, g_score
+    global g_root, g_limit, g_start, g_score, g_lang_en
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))
     lang = os.environ.get("EXAM_LANG") or "de"
+    g_lang_en = lang.strip().lower().startswith("e")
     try:
         g_limit = int(os.environ.get("EXAM_TIME", str(DEFAULT_TIME)))
     except ValueError:
@@ -170,7 +186,9 @@ def main():
                      if e.startswith("level") and e[5:].isdigit()),
                     key=lambda e: int(e[5:]))
     if not levels:
-        print(f"Fehler: Keine Level unter {subj_root} gefunden.", file=sys.stderr)
+        print(tr(f"Fehler: Keine Level unter {subj_root} gefunden.",
+                 f"Error: No levels found under {subj_root}."),
+              file=sys.stderr)
         return 1
     num_levels = len(levels)
     pts = level_points(num_levels)
@@ -185,12 +203,14 @@ def main():
     levels_done = 0
     for i, level_name in enumerate(levels):
         if g_time_up or time_left() <= 0:
-            print("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.")
+            print(tr("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.",
+                    "\n⏰ Time's up – remaining questions: 0 points."))
             break
         level_dir = os.path.join(subj_root, level_name)
         names = list_subdirs(level_dir)
         if not names:
-            print(f"Keine Subjects in {level_dir} – Level übersprungen.")
+            print(tr(f"Keine Subjects in {level_dir} – Level übersprungen.",
+                     f"No subjects in {level_dir} – level skipped."))
             continue
 
         force_var = f"EXAM_FORCE_LEVEL{level_name[5:]}"
@@ -200,14 +220,17 @@ def main():
             if os.path.isdir(os.path.join(level_dir, force)):
                 chosen = force
             else:
-                print(f"Achtung: {force_var}='{force}' nicht gefunden – Zufall.")
+                print(tr(f"Achtung: {force_var}='{force}' nicht gefunden – Zufall.",
+                         f"Warning: {force_var}='{force}' not found – using random."))
         if chosen is None:
             chosen = random.choice(names)
 
         ex_dir = os.path.join(level_dir, chosen)
         print("\n============================================================")
-        print(f"  LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}"
-              f"   (verbleibende Zeit: {fmt_left()})")
+        print("  " + tr(f"LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}"
+                        f"   (verbleibende Zeit: {fmt_left()})",
+                        f"LEVEL {i + 1}/{num_levels} – Question: {chosen}"
+                        f"   (time left: {fmt_left()})"))
         print("============================================================\n")
         print_assignment(lang, ex_dir)
 
@@ -217,19 +240,23 @@ def main():
         cand = primary_candidate(ex_dir, chosen)
 
         print("\n------------------------------------------------------------")
-        print(f"  Arbeitsverzeichnis : {ws}")
-        print(f"  Deine Datei(en)    : {cand}")
+        print(tr(f"  Arbeitsverzeichnis : {ws}", f"  Work directory     : {ws}"))
+        print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
         print("------------------------------------------------------------")
-        print("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.")
-        print("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG")
-        print("  geht es zum nächsten Level.")
+        print(tr("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.",
+                 "  Write code, then ENTER = grade.  'q'+ENTER = quit."))
+        print(tr("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG",
+                 "  On WRONG: unlimited retries – only on CORRECT"))
+        print(tr("  geht es zum nächsten Level.",
+                 "  do you advance to the next level."))
         abort_exam = False
         timeout_hit = False
         attempts = 0
         passed = False
         while True:
             if g_time_up or time_left() <= 0:
-                print("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.")
+                print(tr("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.",
+                        "\n⏰ Time's up – remaining questions: 0 points."))
                 timeout_hit = True
                 break
             print(">>> ", end="", flush=True)
@@ -243,18 +270,22 @@ def main():
             if passed:
                 g_score += pts_i
                 levels_done += 1
-                level_results[i] = f"{chosen}: {pts_i}/{pts_i} Punkte"
+                level_results[i] = f"{chosen}: {pts_i}/{pts_i} {tr('Punkte', 'points')}"
             write_state(levels_done, chosen)
-            print(f"\n>>> Bewertung: {'RICHTIG ✓' if passed else 'FALSCH ✗'}"
-                  f"  |  Versuch: {attempts}"
-                  f"  |  Gesamt: {g_score}/{TOTAL_POINTS}"
-                  f"  |  Zeit übrig: {fmt_left()}")
+            print(f"\n>>> {tr('Bewertung', 'Grading')}: "
+                  f"{tr('RICHTIG ✓', 'CORRECT ✓') if passed else tr('FALSCH ✗', 'WRONG ✗')}"
+                  f"  |  {tr('Versuch', 'Attempt')}: {attempts}"
+                  f"  |  {tr('Gesamt', 'Total')}: {g_score}/{TOTAL_POINTS}"
+                  f"  |  {tr('Zeit übrig', 'Time left')}: {fmt_left()}")
             if passed:
                 break
-            print(">>> FALSCH – Code überarbeiten und ENTER für den nächsten")
-            print("    Versuch drücken (unendlich viele Versuche pro Level).")
+            print(tr(">>> FALSCH – Code überarbeiten und ENTER für den nächsten",
+                     ">>> WRONG – revise your code and press ENTER for the next"))
+            print(tr("    Versuch drücken (unendlich viele Versuche pro Level).",
+                     "    attempt (unlimited attempts per level)."))
         if abort_exam:
-            print("\nPrüfung abgebrochen. Verbleibende Fragen: 0 Punkte.")
+            print(tr("\nPrüfung abgebrochen. Verbleibende Fragen: 0 Punkte.",
+                     "\nExam aborted. Remaining questions: 0 points."))
             break
         if timeout_hit:
             break
@@ -264,21 +295,24 @@ def main():
     result_path = os.path.join(g_root, "state", f"result_{stamp}.txt")
     try:
         with open(result_path, "w", encoding="utf-8") as rf:
-            rf.write(f"Python Exam – Ergebnis {stamp}\n")
+            rf.write(f"Python Exam – {tr('Ergebnis', 'Result')} {stamp}\n")
             for i, lr in enumerate(level_results):
                 rf.write(f"  Level {i + 1}: {lr}\n")
-            rf.write(f"  GESAMT: {g_score}/{TOTAL_POINTS} Punkte\n")
+            rf.write(tr(f"  GESAMT: {g_score}/{TOTAL_POINTS} Punkte\n",
+                        f"  TOTAL: {g_score}/{TOTAL_POINTS} points\n"))
     except OSError:
         pass
 
     print("\n============================================================")
-    print("  PRÜFUNG BEENDET")
+    print("  " + tr("PRÜFUNG BEENDET", "EXAM FINISHED"))
     for i, lr in enumerate(level_results):
         print(f"   Level {i + 1}: {lr}")
-    print(f"  GESAMT: {g_score}/{TOTAL_POINTS} Punkte")
-    print(f"  Ergebnis gespeichert in: {result_path}")
+    print(tr(f"  GESAMT: {g_score}/{TOTAL_POINTS} Punkte",
+             f"  TOTAL: {g_score}/{TOTAL_POINTS} points"))
+    print(tr(f"  Ergebnis gespeichert in: {result_path}",
+             f"  Result saved to: {result_path}"))
     print("============================================================")
-    write_state(levels_done, "BEENDET")
+    write_state(levels_done, tr("BEENDET", "FINISHED"))
     return 0
 
 
