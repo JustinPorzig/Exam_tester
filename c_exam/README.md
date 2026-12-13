@@ -32,14 +32,6 @@
 | **Write folder** | fixed path: `c_exam/WORK` → current level workspace (re-pointed per level) |
 | **Result** | `state/result_<stamp>.txt` per finished run |
 
-<details>
-<summary>🗑️ Removed from the original Rank 02 pool</summary>
-
-`print_bits`, `reverse_bits`, `swap_bits`, `is_power_of_2`, `max`, `ft_atoi_base`,
-`hidenp`, `lcm`, `paramsum`, `pgcd`, `print_hex`, `tab_mult`, `fprime`, `options`,
-`rev_wstr` — these are **not** part of this exam.
-
-</details>
 
 ## 🚀 Usage
 
