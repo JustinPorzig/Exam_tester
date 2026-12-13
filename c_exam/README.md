@@ -28,7 +28,8 @@
 | **Timer** | 3 h overall (`EXAM_TIME=<sec>`) + automatic live countdown |
 | **Attempts** | unlimited per level — advance only on RICHTIG |
 | **Language** | assignments in DE/EN (`EXAM_LANG`, default `de`) |
-| **Abort** | `q` any time |
+| **Abort** | `q` any time (with confirmation) |
+| **Write folder** | fixed path: `c_exam/WORK` → current level workspace (re-pointed per level) |
 | **Result** | `state/result_<stamp>.txt` per finished run |
 
 <details>

@@ -15,7 +15,9 @@ state/work/<level>/<subject>/, ENTER bewertet – bei FALSCH unbegrenzt erneut
 versuchen (erst bei RICHTIG Weitergang), 'q' bricht ab.
 
 Env: EXAM_LANG=de|en, EXAM_TIME=<sek> (Default 10800),
-     EXAM_FORCE_LEVEL1..N=<subject-name> (Üben/Debuggen; nur wenn vorhanden).
+     EXAM_FORCE_LEVEL1..N=<subject-name> (Üben/Debuggen; nur wenn vorhanden),
+     EXAM_OPEN_EDITOR=1|0 (Editor-Automatik), EXAM_CLEAR_SCREEN=0 (aus),
+     NO_COLOR (Farben aus).
 """
 import glob
 import os
@@ -41,11 +43,31 @@ g_start = 0
 g_score = 0
 g_time_up = False
 g_lang_en = False  # UI-Sprache (Englisch) – wird in main() aus EXAM_LANG gesetzt
+g_color = False    # Farben nur bei echtem TTY und ohne NO_COLOR
+g_clear = False    # Screen vor jedem Level (ab Level 2) leeren
+g_editor_want = -1  # -1 = noch nicht gefragt, 0/1 = gemerkte Antwort
 
 
 def tr(de, en):
     """Wählt einen UI-Text zur Laufzeit: Deutsch oder Englisch."""
     return en if g_lang_en else de
+
+
+def green(s):
+    """Grün einfärben (wirkt nur wenn g_color)."""
+    return f"\033[32m{s}\033[0m" if g_color else s
+
+
+def red(s):
+    """Rot einfärben (wirkt nur wenn g_color)."""
+    return f"\033[31m{s}\033[0m" if g_color else s
+
+
+def clear_screen():
+    """Screen leeren (wirkt nur wenn g_clear)."""
+    if g_clear:
+        sys.stdout.write("\033[2J\033[H")
+        sys.stdout.flush()
 
 
 def on_alarm(signum, frame):
@@ -112,6 +134,89 @@ def primary_candidate(ex_dir, chosen):
     return chosen + ".py"
 
 
+def update_work_symlink(ws):
+    """Legt/aktualisiert den festen Schreibordner-Symlink <root>/WORK → ws.
+
+    Wird pro Level umgehängt; schlägt das Fehlen fehl, bleibt nur der
+    angezeigte ws-Pfad – kein Abbruch.
+    """
+    link = os.path.join(g_root, "WORK")
+    try:
+        if os.path.lexists(link):
+            os.remove(link)
+        os.symlink(ws, link)
+    except OSError:
+        pass
+
+
+def pick_editor():
+    """Editor-Reihenfolge: $EXAM_EDITOR > $VISUAL > $EDITOR > nano/vim/vi."""
+    for var in ("EXAM_EDITOR", "VISUAL", "EDITOR"):
+        v = os.environ.get(var, "").strip()
+        if v:
+            return v
+    for name in ("nano", "vim", "vi"):
+        if shutil.which(name):
+            return name
+    return None
+
+
+def open_editor(target):
+    """Öffnet den Editor blockierend für target.
+
+    Der Gesamttimer läuft währenddessen weiter (bewusst: realistische
+    Prüfungsbedingungen).
+    """
+    ed = pick_editor()
+    if ed is None:
+        print(tr(f"  (Hinweis: kein Editor gefunden – Code manuell in {target} schreiben.)",
+                 f"  (Note: no editor found – please write the code manually in {target}.)"))
+        return
+    cmd = ["code", "--wait", target] if ed == "code" else [ed, target]
+    try:
+        subprocess.run(cmd)
+    except OSError as e:
+        print(tr(f"  (Editor '{ed}' nicht startbar: {e})",
+                 f"  (Could not start editor '{ed}': {e})"))
+
+
+def ask_editor_once(target):
+    """Editor-Automatik: EXAM_OPEN_EDITOR=1 erzwingt, =0 schaltet ab;
+    ohne Env wird einmal interaktiv gefragt (nur bei echtem TTY).
+    Die Antwort gilt für alle Level einer Prüfung.
+    """
+    global g_editor_want
+    env = os.environ.get("EXAM_OPEN_EDITOR", "")
+    if env:
+        g_editor_want = 0 if env.strip() == "0" else 1
+    if g_editor_want < 0:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            print(tr("\n  Editor öffnen? [J/n]: ",
+                    "\n  Open editor? [Y/n]: "), end="", flush=True)
+            line = sys.stdin.readline()
+            if line == "":
+                g_editor_want = 0
+            else:
+                g_editor_want = 0 if line.strip()[:1].lower() == "n" else 1
+        else:
+            g_editor_want = 0
+    if g_editor_want:
+        open_editor(target)
+
+
+def confirm_abort():
+    """Sicherheitsabfrage bei 'q': True = abbrechen, False = weiter.
+    Bei EOF (Ctrl-D) wird abgebrochen.
+    """
+    print(tr("\n  Wirklich abbrechen? Alle verbleibenden Fragen = 0 Punkte. [j/N]: ",
+             "\n  Really abort? All remaining questions = 0 points. [y/N]: "),
+          end="", flush=True)
+    line = sys.stdin.readline()
+    if line == "":
+        return True
+    return line.strip()[:1].lower() in ("j", "y")
+
+
 def grade(ex_dir, ws, cand_path):
     """Führt den Harness gegen die Kandidaten-Datei aus; True = bestanden."""
     harness = os.path.join(ex_dir, "harness.py")
@@ -168,11 +273,13 @@ def wipe_old_attempt(state_dir):
 
 
 def main():
-    global g_root, g_limit, g_start, g_score, g_lang_en
+    global g_root, g_limit, g_start, g_score, g_lang_en, g_color, g_clear
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))
     lang = os.environ.get("EXAM_LANG") or "de"
     g_lang_en = lang.strip().lower().startswith("e")
+    g_color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    g_clear = sys.stdout.isatty() and os.environ.get("EXAM_CLEAR_SCREEN", "1") != "0"
     try:
         g_limit = int(os.environ.get("EXAM_TIME", str(DEFAULT_TIME)))
     except ValueError:
@@ -206,6 +313,8 @@ def main():
             print(tr("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.",
                     "\n⏰ Time's up – remaining questions: 0 points."))
             break
+        if i > 0:
+            clear_screen()
         level_dir = os.path.join(subj_root, level_name)
         names = list_subdirs(level_dir)
         if not names:
@@ -237,10 +346,16 @@ def main():
         ws = os.path.join(g_root, "state", "work", level_name, chosen)
         os.makedirs(ws, exist_ok=True)
         ensure_candidate_files(ws, os.path.join(ex_dir, "candidate_file"))
+        update_work_symlink(ws)
         cand = primary_candidate(ex_dir, chosen)
+        work_link = os.path.join(g_root, "WORK")
 
         print("\n------------------------------------------------------------")
-        print(tr(f"  Arbeitsverzeichnis : {ws}", f"  Work directory     : {ws}"))
+        print(tr(f"  📁 Schreibordner (fest): {work_link} → Level {i + 1}: {chosen}",
+                 f"  📁 Your folder (fixed): {work_link} → Level {i + 1}: {chosen}"))
+        print(tr(f"     aktuell: {ws}", f"     current: {ws}"))
+        print(tr(f"     cd \"{work_link}\"   (wird pro Level umgehängt)",
+                 f"     cd \"{work_link}\"   (re-points per level)"))
         print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
         print("------------------------------------------------------------")
         print(tr("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.",
@@ -249,6 +364,7 @@ def main():
                  "  On WRONG: unlimited retries – only on CORRECT"))
         print(tr("  geht es zum nächsten Level.",
                  "  do you advance to the next level."))
+        ask_editor_once(os.path.join(ws, cand))
         abort_exam = False
         timeout_hit = False
         attempts = 0
@@ -259,11 +375,16 @@ def main():
                         "\n⏰ Time's up – remaining questions: 0 points."))
                 timeout_hit = True
                 break
-            print(">>> ", end="", flush=True)
+            print(f"[L{i + 1}/{num_levels} ⏱{fmt_left()}] >>> ", end="", flush=True)
             line = sys.stdin.readline()
-            if line == "" or line.strip().lower() == "q":
+            if line == "":
                 abort_exam = True
                 break
+            if line.strip().lower() == "q":
+                if confirm_abort():
+                    abort_exam = True
+                    break
+                continue
             passed = grade(ex_dir, ws, os.path.join(ws, cand))
             attempts += 1
             pts_i = pts[i]
@@ -273,7 +394,7 @@ def main():
                 level_results[i] = f"{chosen}: {pts_i}/{pts_i} {tr('Punkte', 'points')}"
             write_state(levels_done, chosen)
             print(f"\n>>> {tr('Bewertung', 'Grading')}: "
-                  f"{tr('RICHTIG ✓', 'CORRECT ✓') if passed else tr('FALSCH ✗', 'WRONG ✗')}"
+                  f"{green(tr('RICHTIG ✓', 'CORRECT ✓')) if passed else red(tr('FALSCH ✗', 'WRONG ✗'))}"
                   f"  |  {tr('Versuch', 'Attempt')}: {attempts}"
                   f"  |  {tr('Gesamt', 'Total')}: {g_score}/{TOTAL_POINTS}"
                   f"  |  {tr('Zeit übrig', 'Time left')}: {fmt_left()}")

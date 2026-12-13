@@ -11,7 +11,10 @@
  *
  * Aufruf:  exam <root-dir>   (macht start_exam.sh automatisch)
  * Env:     EXAM_LANG=de|en, EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
- *          EXAM_FORCE_LEVEL1..4=<subject-name> (zum Üben/Debuggen)
+ *          EXAM_FORCE_LEVEL1..4=<subject-name> (zum Üben/Debuggen),
+ *          EXAM_OPEN_EDITOR=1|0 (Editor-Automatik),
+ *          EXAM_CLEAR_SCREEN=0 (Screen-Clear pro Level abschalten),
+ *          NO_COLOR (Farben aus)
  * ========================================================================= */
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +53,12 @@ static volatile sig_atomic_t g_time_up = 0;
 static int g_lang_en = 0;
 /* Wählt einen UI-Text zur Laufzeit (Deutsch/Englisch). */
 #define TR(de, en) (g_lang_en ? (en) : (de))
+
+/* UX-Flags (in main() gesetzt): Farbe nur bei TTY ohne NO_COLOR,
+ * Screen-Clear pro Level (ab Level 2), Editor-Automatik (-1 = offen). */
+static int g_color = 0;
+static int g_clear = 0;
+static int g_editor_want = -1;
 
 static double mono_now(void)
 {
@@ -261,6 +270,156 @@ static void wipe_old_attempt(const char *state_dir)
               "state/exam.state, %d result file(s).\n"), nres);
 }
 
+/* ---- UX-Helfer: fester Schreibordner, Editor, Farbe, Abbruch ---------------- */
+
+/* Farb-Helfer für die Bewertungszeile: grün/rot nur bei echtem TTY
+ * und wenn NO_COLOR nicht gesetzt ist. */
+static const char *vcol(int ok)
+{
+    return g_color ? (ok ? "\033[32m" : "\033[31m") : "";
+}
+
+static const char *vreset(void)
+{
+    return g_color ? "\033[0m" : "";
+}
+
+/* Leert den Screen (wirkt nur wenn g_clear; ab Level 2 aufgerufen). */
+static void clear_screen(void)
+{
+    if (g_clear)
+    {
+        printf("\033[2J\033[H");
+        fflush(stdout);
+    }
+}
+
+/* Legt/aktualisiert den festen Schreibordner-Symlink <root>/WORK → ws.
+ * Wird pro Level umgehängt. Schlägt das Fehlen fehl, bleibt nur der
+ * angezeigte ws-Pfad – kein Abbruch. */
+static void update_work_symlink(const char *ws)
+{
+    char link[4096];
+    snprintf(link, sizeof(link), "%s/WORK", g_root);
+    unlink(link);
+    (void)symlink(ws, link);
+}
+
+/* Erste konkrete Datei aus dem candidate_file-Manifest des Subjects;
+ * Fallback: das Workspace-Verzeichnis selbst. */
+static void first_candidate_path(const char *cand_file, const char *ws,
+                                 char *out, size_t n)
+{
+    snprintf(out, n, "%s", ws);
+    FILE *f = fopen(cand_file, "r");
+    if (f == NULL)
+        return;
+    char entry[256];
+    while (fgets(entry, sizeof(entry), f) != NULL)
+    {
+        size_t l = strlen(entry);
+        while (l > 0 && (entry[l - 1] == '\n' || entry[l - 1] == '\r' ||
+                         entry[l - 1] == ' '))
+            entry[--l] = '\0';
+        if (l == 0 || strchr(entry, '*') != NULL)
+            continue;
+        snprintf(out, n, "%s/%s", ws, entry);
+        break;
+    }
+    fclose(f);
+}
+
+/* Editor-Reihenfolge: $EXAM_EDITOR > $VISUAL > $EDITOR > nano > vim > vi. */
+static const char *pick_editor(void)
+{
+    const char *ed = getenv("EXAM_EDITOR");
+    if (ed != NULL && ed[0] != '\0')
+        return ed;
+    ed = getenv("VISUAL");
+    if (ed != NULL && ed[0] != '\0')
+        return ed;
+    ed = getenv("EDITOR");
+    if (ed != NULL && ed[0] != '\0')
+        return ed;
+    if (run_shell("command -v nano >/dev/null 2>&1") == 0)
+        return "nano";
+    if (run_shell("command -v vim >/dev/null 2>&1") == 0)
+        return "vim";
+    if (run_shell("command -v vi >/dev/null 2>&1") == 0)
+        return "vi";
+    return NULL;
+}
+
+/* Öffnet den Editor blockierend für target. Der 3h-Gesamttimer läuft
+ * währenddessen weiter (bewusst: realistische Prüfungsbedingungen). */
+static void open_editor_for(const char *target)
+{
+    const char *ed = pick_editor();
+    char cmd[8192];
+    if (ed == NULL)
+    {
+        printf(TR("  (Hinweis: Kein Editor gefunden – bitte Code manuell in %s schreiben.)\n",
+                  "  (Note: no editor found – please write the code manually in %s.)\n"),
+               target);
+        return;
+    }
+    if (strcmp(ed, "code") == 0)
+        snprintf(cmd, sizeof(cmd), "code --wait \"%s\"", target);
+    else
+        snprintf(cmd, sizeof(cmd), "\"%s\" \"%s\"", ed, target);
+    (void)system(cmd);
+}
+
+/* Editor-Automatik: EXAM_OPEN_EDITOR=1 erzwingt, =0 schaltet ab;
+ * ohne Env wird einmal interaktiv gefragt (nur bei echtem TTY).
+ * Die Antwort gilt für alle Level einer Prüfung. */
+static void ask_editor_once(const char *target)
+{
+    const char *env = getenv("EXAM_OPEN_EDITOR");
+    if (env != NULL && env[0] != '\0')
+        g_editor_want = (strcmp(env, "0") != 0) ? 1 : 0;
+    if (g_editor_want < 0)
+    {
+        if (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))
+        {
+            printf(TR("\n  Editor öffnen? [J/n]: ",
+                     "\n  Open editor? [Y/n]: "));
+            fflush(stdout);
+            char a[64];
+            if (fgets(a, sizeof(a), stdin) != NULL)
+            {
+                size_t l = strlen(a);
+                while (l > 0 && (a[l - 1] == '\n' || a[l - 1] == '\r' ||
+                                a[l - 1] == ' '))
+                    a[--l] = '\0';
+                g_editor_want = (a[0] == 'n' || a[0] == 'N') ? 0 : 1;
+            }
+            else
+                g_editor_want = 0;
+        }
+        else
+            g_editor_want = 0;
+    }
+    if (g_editor_want)
+        open_editor_for(target);
+}
+
+/* Sicherheitsabfrage bei 'q': 1 = abbrechen, 0 = weiter.
+ * Bei EOF (Ctrl-D) wird abgebrochen. */
+static int confirm_abort(void)
+{
+    printf(TR("\n  Wirklich abbrechen? Alle verbleibenden Fragen = 0 Punkte. [j/N]: ",
+              "\n  Really abort? All remaining questions = 0 points. [y/N]: "));
+    fflush(stdout);
+    char a[64];
+    if (fgets(a, sizeof(a), stdin) == NULL)
+        return 1;
+    size_t l = strlen(a);
+    while (l > 0 && (a[l - 1] == '\n' || a[l - 1] == '\r' || a[l - 1] == ' '))
+        a[--l] = '\0';
+    return (a[0] == 'j' || a[0] == 'J' || a[0] == 'y' || a[0] == 'Y') ? 1 : 0;
+}
+
 /* Bewertet einen Kandidaten.
  * type == "function": harness.c + workspace-SOURCEN together kompiliert.
  * type == "program":  workspace-SOURCEN -> Kandidaten-Binary; harness.c
@@ -362,6 +521,11 @@ int main(int argc, char **argv)
     const char *env_lang = getenv("EXAM_LANG");
     const char *lang = (env_lang != NULL && env_lang[0] != '\0') ? env_lang : "de";
     g_lang_en = (strcmp(lang, "en") == 0);
+    g_color = isatty(STDOUT_FILENO) && getenv("NO_COLOR") == NULL;
+    {
+        const char *ec = getenv("EXAM_CLEAR_SCREEN");
+        g_clear = isatty(STDOUT_FILENO) && !(ec != NULL && ec[0] == '0');
+    }
     const char *env_time = getenv("EXAM_TIME");
     if (env_time != NULL && env_time[0] != '\0')
         g_limit = strtol(env_time, NULL, 10);
@@ -403,6 +567,8 @@ int main(int argc, char **argv)
         }
         char left[32];
         fmt_left(left, sizeof(left));
+        if (level > 1)
+            clear_screen();
 
         char level_dir[4096];
         snprintf(level_dir, sizeof(level_dir), "%s/subjects/level%d", g_root, level);
@@ -461,9 +627,16 @@ int main(int argc, char **argv)
         snprintf(ws, sizeof(ws), "%s/state/work/level%d/%s", g_root, level, chosen);
         mkdir_p(ws);
         ensure_candidate_files(ws, cand_file);
+        update_work_symlink(ws);
 
         printf("\n------------------------------------------------------------\n");
-        printf(TR("  Arbeitsverzeichnis : %s\n", "  Work directory     : %s\n"), ws);
+        printf(TR("  📁 Schreibordner (fest) : %s/WORK\n",
+                  "  📁 Your folder (fixed)  : %s/WORK\n"), g_root);
+        printf(TR("      aktuell: %s  (Level %d/%d: %s)\n",
+                  "      current: %s  (Level %d/%d: %s)\n"),
+               ws, level, NUM_LEVELS, chosen);
+        printf(TR("      cd \"%s/WORK\"   (wird pro Level umgehängt)\n",
+                  "      cd \"%s/WORK\"   (re-points per level)\n"), g_root);
         printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
         printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
         printf("------------------------------------------------------------\n");
@@ -473,6 +646,10 @@ int main(int argc, char **argv)
                   "  geht es zum nächsten Level.\n",
                   "  On WRONG: unlimited retries – only on CORRECT\n"
                   "  do you advance to the next level.\n"));
+
+        char target[4096];
+        first_candidate_path(cand_file, ws, target, sizeof(target));
+        ask_editor_once(target);
 
         char input[256];
         int abort_exam = 0;
@@ -488,7 +665,8 @@ int main(int argc, char **argv)
                 timeout_hit = 1;
                 break;
             }
-            printf(">>> ");
+            fmt_left(left, sizeof(left));
+            printf("[L%d/%d ⏱%s] >>> ", level, NUM_LEVELS, left);
             fflush(stdout);
             if (fgets(input, sizeof(input), stdin) == NULL)
             {
@@ -501,8 +679,12 @@ int main(int argc, char **argv)
                     input[--l] = '\0';
                 if (strcmp(input, "q") == 0 || strcmp(input, "Q") == 0)
                 {
-                    abort_exam = 1;
-                    break;
+                    if (confirm_abort())
+                    {
+                        abort_exam = 1;
+                        break;
+                    }
+                    continue;
                 }
             }
             passed = grade(ex_dir, type, ws, cflags);
@@ -518,9 +700,11 @@ int main(int argc, char **argv)
             write_state(chosen);
 
             fmt_left(left, sizeof(left));
-            printf("\n>>> %s: %s  |  %s: %d  |  %s: %d/%d  |  %s: %s\n",
+            printf("\n>>> %s: %s%s%s  |  %s: %d  |  %s: %d/%d  |  %s: %s\n",
                    TR("Bewertung", "Grading"),
+                   vcol(passed),
                    passed ? TR("RICHTIG ✓", "CORRECT ✓") : TR("FALSCH ✗", "WRONG ✗"),
+                   vreset(),
                    TR("Versuch", "Attempt"), attempts,
                    TR("Gesamt", "Total"), g_score, POINTS_PER_QUESTION * NUM_LEVELS,
                    TR("Zeit übrig", "Time left"), left);

@@ -37,6 +37,8 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - 🌍 **DE / EN assignments + UI texts** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
+- 📁 **Fixed write folder** — `<exam>/WORK` is a symlink to the current level's workspace, re-pointed per level
+- 🖊 **Editor automation** — opens your `$EDITOR` (or VS Code via `--wait`) per level (`EXAM_OPEN_EDITOR=1`)
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
 - ✅ **Built-in self-check** — `./start.sh verify` runs all 62 reference test suites
 
@@ -70,6 +72,7 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
    2) Python Basic   – 6 Level, Python-Pool (14 Subjects)
    3) Python Medium  – 4 Level, Python-Pool (7 Subjects)
    4) Test-Suiten aller Exame prüfen (verify)
+   5) Subject-Pools pro Level anzeigen (--list)
    0) Beenden
 ------------------------------------------------------------
   (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)
@@ -78,7 +81,34 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
   Auswahl:
 ```
 
-Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify all three · `0`/`q` quit.
+Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify all three · `5` list subject pools · `0`/`q` quit.
+
+## 🖊 Wo schreibe ich? / Where do I write?
+
+Each exam provides a **fixed write folder**: `<exam>/WORK` is a symlink to the
+current level's workspace (`state/work/levelN/<subject>`) and is re-pointed with
+every level — so there is always exactly one obvious place to write:
+
+```bash
+cd c_exam/WORK        # ← same path for every level (Level 1, 2, 3, …)
+```
+
+- **Editor automation:** `EXAM_OPEN_EDITOR=1` opens your editor automatically for
+  every level (without it, you are asked once: „Editor öffnen? [J/n]").
+  Order: `$EXAM_EDITOR` → `$VISUAL` → `$EDITOR` → fallback nano/vim/vi.
+  VS Code users: `EXAM_EDITOR=code` uses `code --wait` (blocks until save+close).
+  Note: the 3 h timer keeps running during an editor session (by design).
+- **Prompt with status:** `[L1/4 ⏱02:59:41] >>>` shows level and time left.
+- **Colors:** CORRECT green / WRONG red — only on a real TTY and without
+  `NO_COLOR`; piped output stays plain.
+- **Screen per level:** from level 2 on, the screen is cleared before each new
+  level (one task at a time). Disable: `EXAM_CLEAR_SCREEN=0`.
+- **Abort safety:** `q` now asks for confirmation ([j/N]) — no more instant quit.
+- **Persistent settings:** `~/.config/exam-tester/config` (KEY=VALUE, e.g.
+  `EXAM_LANG=en`, `EXAM_TIME=10800`, `EXAM_OPEN_EDITOR=0`). Environment
+  variables always win over the file.
+- **Subject overview:** `./start.sh --list` (or menu option `5`) shows all
+  pools per level.
 
 ## 🌍 Switching the language (DE/EN)
 
