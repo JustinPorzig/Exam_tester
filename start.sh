@@ -77,7 +77,7 @@ menu() {
         l_4="   4) Run all exam test suites (verify)"
         l_5="   5) List subject pools per level (--list)"
         l_0="   0) Quit"
-        l_timer="  (Live timer runs automatically as status line – every second)"
+        l_timer="  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])"
         l_lang="  (Assignment language: ${EXAM_LANG} – change: EXAM_LANG=en|de ./start.sh)"
         l_choice="  Choice: "
     else
@@ -88,7 +88,7 @@ menu() {
         l_4="   4) Test-Suiten aller Exame prüfen (verify)"
         l_5="   5) Subject-Pools pro Level anzeigen (--list)"
         l_0="   0) Beenden"
-        l_timer="  (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)"
+        l_timer="  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])"
         l_lang="  (Aufgabensprache: ${EXAM_LANG} – wechseln: EXAM_LANG=en|de ./start.sh)"
         l_choice="  Auswahl: "
     fi

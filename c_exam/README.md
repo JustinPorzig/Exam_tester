@@ -37,7 +37,7 @@
 
 ```sh
 make verify   # = ./run_tests.sh  →  PASS=41 FAIL=0 SKIP=0
-make exam     # = ./start_exam.sh → start the exam (live timer runs automatically)
+make exam     # = ./start_exam.sh → start the exam
 make clean    # remove state/work + results
 ```
 

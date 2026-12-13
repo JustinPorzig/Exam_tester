@@ -75,7 +75,7 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
    5) Subject-Pools pro Level anzeigen (--list)
    0) Beenden
 ------------------------------------------------------------
-  (Live-Timer als Statuszeile läuft automatisch mit – jede Sekunde)
+  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])
   (Aufgabensprache: en – wechseln: EXAM_LANG=en|de ./start.sh)
 ============================================================
   Auswahl:
@@ -217,7 +217,7 @@ Exam_tester/
 ├── start.sh                  # selection launcher (menu or direct args)
 ├── README.md
 ├── c_exam/            # C exam — see its README.md
-│   ├── start_exam.sh         # exam entry point (with automatic live timer)
+│   ├── start_exam.sh         # exam entry point
 │   ├── Makefile              # make exam / verify / clean
 │   ├── run_tests.sh
 │   ├── subjects/level1..4/<name>/   # assignment_de/en.txt, harness.c, type, candidate_file

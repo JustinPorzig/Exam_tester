@@ -98,7 +98,7 @@ refs/<name>.py              reference solutions (one per subject)
 tester/exam.py              exam controller (random choice, timer, grading)
 tester/testlib.py           test library used by all harnesses
 run_tests.sh                test suite: all harnesses against refs/
-start_exam.sh               start the exam (entry point; live timer runs automatically)
+start_exam.sh               start the exam (entry point)
 Makefile                    verify / exam / clean
 state/                      runtime data (workspaces, exam.state, results)
 ```
