@@ -51,8 +51,13 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 ## 🚀 Quick start
 
 ```bash
+<<<<<<< HEAD
 git clone https://github.com/<your-user>/Exam_tester.git
 cd Exam_tester
+=======
+git clone (https://github.com/JustinPorzig/Exam_tester.git)   # or download & unpack the ZIP
+cd exam-suite
+>>>>>>> bf278c0be0516a9f091561d3878c64fbe41b80c5
 ./start.sh
 ```
 
@@ -201,6 +206,7 @@ Exam_tester/
   English (`EXAM_LANG`).
 - Each sub-project is fully self-contained and has its own `README.md` with the
   list of its subjects and project-specific details.
+<<<<<<< HEAD
 
 ---
 
@@ -212,3 +218,5 @@ Exam_tester/
 not affiliated with the official 42 exam.*
 
 </div>
+=======
+>>>>>>> bf278c0be0516a9f091561d3878c64fbe41b80c5
