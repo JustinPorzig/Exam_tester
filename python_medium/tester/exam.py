@@ -7,7 +7,7 @@ Spiegelt tester/exam.c der C-Prüfungsumgebung:
   - All-or-Nothing pro Frage, stets TOTAL_POINTS=100 Punkte gesamt
   - Unendlich viele Versuche pro Level; Weitergang nur bei RICHTIG
   - Gesamttimer (SIGALRM) + Zeitcheck pro Level
-  - state/exam.state (identisches Format wie die C-Version → Live-Timer)
+  - state/exam.state (identisches Format wie die C-Version)
   - state/result_<stamp>.txt
 
 Ablauf pro Level: Aufgabe wird angezeigt, der Kandidat schreibt Code in
@@ -16,7 +16,7 @@ versuchen (erst bei RICHTIG Weitergang), 'q' bricht ab.
 
 Env: EXAM_LANG=de|en, EXAM_TIME=<sek> (Default 10800),
      EXAM_FORCE_LEVEL1..N=<subject-name> (Üben/Debuggen; nur wenn vorhanden),
-     EXAM_OPEN_EDITOR=1|0 (Editor-Automatik), EXAM_CLEAR_SCREEN=0 (aus),
+     EXAM_CLEAR_SCREEN=0 (aus),
      NO_COLOR (Farben aus).
 """
 import glob
@@ -45,7 +45,6 @@ g_time_up = False
 g_lang_en = False  # UI-Sprache (Englisch) – wird in main() aus EXAM_LANG gesetzt
 g_color = False    # Farben nur bei echtem TTY und ohne NO_COLOR
 g_clear = False    # Screen vor jedem Level (ab Level 2) leeren
-g_editor_want = -1  # -1 = noch nicht gefragt, 0/1 = gemerkte Antwort
 
 
 def tr(de, en):
@@ -147,61 +146,6 @@ def update_work_symlink(ws):
         os.symlink(ws, link)
     except OSError:
         pass
-
-
-def pick_editor():
-    """Editor-Reihenfolge: $EXAM_EDITOR > $VISUAL > $EDITOR > nano/vim/vi."""
-    for var in ("EXAM_EDITOR", "VISUAL", "EDITOR"):
-        v = os.environ.get(var, "").strip()
-        if v:
-            return v
-    for name in ("nano", "vim", "vi"):
-        if shutil.which(name):
-            return name
-    return None
-
-
-def open_editor(target):
-    """Öffnet den Editor blockierend für target.
-
-    Der Gesamttimer läuft währenddessen weiter (bewusst: realistische
-    Prüfungsbedingungen).
-    """
-    ed = pick_editor()
-    if ed is None:
-        print(tr(f"  (Hinweis: kein Editor gefunden – Code manuell in {target} schreiben.)",
-                 f"  (Note: no editor found – please write the code manually in {target}.)"))
-        return
-    cmd = ["code", "--wait", target] if ed == "code" else [ed, target]
-    try:
-        subprocess.run(cmd)
-    except OSError as e:
-        print(tr(f"  (Editor '{ed}' nicht startbar: {e})",
-                 f"  (Could not start editor '{ed}': {e})"))
-
-
-def ask_editor_once(target):
-    """Editor-Automatik: EXAM_OPEN_EDITOR=1 erzwingt, =0 schaltet ab;
-    ohne Env wird einmal interaktiv gefragt (nur bei echtem TTY).
-    Die Antwort gilt für alle Level einer Prüfung.
-    """
-    global g_editor_want
-    env = os.environ.get("EXAM_OPEN_EDITOR", "")
-    if env:
-        g_editor_want = 0 if env.strip() == "0" else 1
-    if g_editor_want < 0:
-        if sys.stdin.isatty() and sys.stdout.isatty():
-            print(tr("\n  Editor öffnen? [J/n]: ",
-                    "\n  Open editor? [Y/n]: "), end="", flush=True)
-            line = sys.stdin.readline()
-            if line == "":
-                g_editor_want = 0
-            else:
-                g_editor_want = 0 if line.strip()[:1].lower() == "n" else 1
-        else:
-            g_editor_want = 0
-    if g_editor_want:
-        open_editor(target)
 
 
 def confirm_abort():
@@ -360,14 +304,18 @@ def main():
         print(tr(f"     cd \"{work_link}\"   (wird pro Level umgehängt)",
                  f"     cd \"{work_link}\"   (re-points per level)"))
         print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
+        cand_path = os.path.join(ws, cand)
         print("------------------------------------------------------------")
+        print(tr(f"  → 2. Terminal:    vim \"{cand_path}\"",
+                 f"  → 2nd terminal:   vim \"{cand_path}\""))
+        print(tr(f"  → VS Code:        code \"{ws}\"",
+                 f"  → VS Code:        code \"{ws}\""))
         print(tr("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.",
                  "  Write code, then ENTER = grade.  'q'+ENTER = quit."))
         print(tr("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG",
                  "  On WRONG: unlimited retries – only on CORRECT"))
         print(tr("  geht es zum nächsten Level.",
                  "  do you advance to the next level."))
-        ask_editor_once(os.path.join(ws, cand))
         abort_exam = False
         timeout_hit = False
         attempts = 0

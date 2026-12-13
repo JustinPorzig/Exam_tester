@@ -25,7 +25,7 @@
 |---|---|
 | **Levels** | 4 — one random question per level, unlocked sequentially |
 | **Score** | **always 100** (4 × 25), all-or-nothing per question |
-| **Timer** | 3 h overall (`EXAM_TIME=<sec>`) + automatic live countdown |
+| **Timer** | 3 h overall (`EXAM_TIME=<sec>`) — time left in the level prompt |
 | **Attempts** | unlimited per level — advance only on RICHTIG |
 | **Language** | assignments in DE/EN (`EXAM_LANG`, default `de`) |
 | **Abort** | `q` any time (with confirmation) |

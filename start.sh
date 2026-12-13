@@ -9,7 +9,7 @@
 #
 # Persistente Einstellungen (optional): ~/.config/exam-tester/config
 #   (Shell-Style KEY=VALUE, z. B. EXAM_LANG=en, EXAM_TIME=10800,
-#    EXAM_OPEN_EDITOR=0). Env-Variablen gewinnen immer gegen die Datei.
+#    EXAM_CLEAR_SCREEN=0). Env-Variablen gewinnen immer gegen die Datei.
 #
 # Env-Variablen der Einzel-Prüfungen werden durchgereicht:
 #   EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
@@ -32,7 +32,7 @@ CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/exam-tester/config"
 if [ -f "$CONF_FILE" ]; then
     while IFS='=' read -r cfg_k cfg_v; do
         case "$cfg_k" in
-            EXAM_LANG|EXAM_TIME|EXAM_CFLAGS|EXAM_OPEN_EDITOR|EXAM_CLEAR_SCREEN)
+            EXAM_LANG|EXAM_TIME|EXAM_CFLAGS|EXAM_CLEAR_SCREEN)
                 if [ -z "${!cfg_k:-}" ]; then
                     export "$cfg_k=$cfg_v"
                 fi

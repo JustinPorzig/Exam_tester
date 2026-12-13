@@ -12,7 +12,6 @@
  * Aufruf:  exam <root-dir>   (macht start_exam.sh automatisch)
  * Env:     EXAM_LANG=de|en, EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
  *          EXAM_FORCE_LEVEL1..4=<subject-name> (zum Üben/Debuggen),
- *          EXAM_OPEN_EDITOR=1|0 (Editor-Automatik),
  *          EXAM_CLEAR_SCREEN=0 (Screen-Clear pro Level abschalten),
  *          NO_COLOR (Farben aus)
  * ========================================================================= */
@@ -55,10 +54,9 @@ static int g_lang_en = 0;
 #define TR(de, en) (g_lang_en ? (en) : (de))
 
 /* UX-Flags (in main() gesetzt): Farbe nur bei TTY ohne NO_COLOR,
- * Screen-Clear pro Level (ab Level 2), Editor-Automatik (-1 = offen). */
+ * Screen-Clear pro Level (ab Level 2). */
 static int g_color = 0;
 static int g_clear = 0;
-static int g_editor_want = -1;
 
 static double mono_now(void)
 {
@@ -80,7 +78,7 @@ static void fmt_left(char *buf, size_t n)
 }
 
 /* state/exam.state: start_epoch / limit / score / levels_done / aktuelle
- * Aufgabe – wird vom Live-Timer gelesen. */
+ * Aufgabe – Laufzeit-Info für Monitoring/Debug (kein Shell-Konsument). */
 static void write_state(const char *current)
 {
     char path[4096];
@@ -329,81 +327,6 @@ static void first_candidate_path(const char *cand_file, const char *ws,
     fclose(f);
 }
 
-/* Editor-Reihenfolge: $EXAM_EDITOR > $VISUAL > $EDITOR > nano > vim > vi. */
-static const char *pick_editor(void)
-{
-    const char *ed = getenv("EXAM_EDITOR");
-    if (ed != NULL && ed[0] != '\0')
-        return ed;
-    ed = getenv("VISUAL");
-    if (ed != NULL && ed[0] != '\0')
-        return ed;
-    ed = getenv("EDITOR");
-    if (ed != NULL && ed[0] != '\0')
-        return ed;
-    if (run_shell("command -v nano >/dev/null 2>&1") == 0)
-        return "nano";
-    if (run_shell("command -v vim >/dev/null 2>&1") == 0)
-        return "vim";
-    if (run_shell("command -v vi >/dev/null 2>&1") == 0)
-        return "vi";
-    return NULL;
-}
-
-/* Öffnet den Editor blockierend für target. Der 3h-Gesamttimer läuft
- * währenddessen weiter (bewusst: realistische Prüfungsbedingungen). */
-static void open_editor_for(const char *target)
-{
-    const char *ed = pick_editor();
-    char cmd[8192];
-    if (ed == NULL)
-    {
-        printf(TR("  (Hinweis: Kein Editor gefunden – bitte Code manuell in %s schreiben.)\n",
-                  "  (Note: no editor found – please write the code manually in %s.)\n"),
-               target);
-        return;
-    }
-    if (strcmp(ed, "code") == 0)
-        snprintf(cmd, sizeof(cmd), "code --wait \"%s\"", target);
-    else
-        snprintf(cmd, sizeof(cmd), "\"%s\" \"%s\"", ed, target);
-    (void)system(cmd);
-}
-
-/* Editor-Automatik: EXAM_OPEN_EDITOR=1 erzwingt, =0 schaltet ab;
- * ohne Env wird einmal interaktiv gefragt (nur bei echtem TTY).
- * Die Antwort gilt für alle Level einer Prüfung. */
-static void ask_editor_once(const char *target)
-{
-    const char *env = getenv("EXAM_OPEN_EDITOR");
-    if (env != NULL && env[0] != '\0')
-        g_editor_want = (strcmp(env, "0") != 0) ? 1 : 0;
-    if (g_editor_want < 0)
-    {
-        if (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))
-        {
-            printf(TR("\n  Editor öffnen? [J/n]: ",
-                     "\n  Open editor? [Y/n]: "));
-            fflush(stdout);
-            char a[64];
-            if (fgets(a, sizeof(a), stdin) != NULL)
-            {
-                size_t l = strlen(a);
-                while (l > 0 && (a[l - 1] == '\n' || a[l - 1] == '\r' ||
-                                a[l - 1] == ' '))
-                    a[--l] = '\0';
-                g_editor_want = (a[0] == 'n' || a[0] == 'N') ? 0 : 1;
-            }
-            else
-                g_editor_want = 0;
-        }
-        else
-            g_editor_want = 0;
-    }
-    if (g_editor_want)
-        open_editor_for(target);
-}
-
 /* Sicherheitsabfrage bei 'q': 1 = abbrechen, 0 = weiter.
  * Bei EOF (Ctrl-D) wird abgebrochen. */
 static int confirm_abort(void)
@@ -643,6 +566,9 @@ int main(int argc, char **argv)
         ensure_candidate_files(ws, cand_file);
         update_work_symlink(ws);
 
+        char target[4096];
+        first_candidate_path(cand_file, ws, target, sizeof(target));
+
         printf("\n------------------------------------------------------------\n");
         printf(TR("  📁 Schreibordner (fest) : %s/WORK\n",
                   "  📁 Your folder (fixed)  : %s/WORK\n"), g_root);
@@ -654,16 +580,16 @@ int main(int argc, char **argv)
         printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
         printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
         printf("------------------------------------------------------------\n");
+        printf(TR("  → 2. Terminal:    vim \"%s\"\n",
+                  "  → 2nd terminal:   vim \"%s\"\n"), target);
+        printf(TR("  → VS Code:        code \"%s\"\n",
+                  "  → VS Code:        code \"%s\"\n"), ws);
         printf(TR("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.\n",
                   "  Write code, then ENTER = grade.  'q'+ENTER = quit.\n"));
         printf(TR("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG\n"
                   "  geht es zum nächsten Level.\n",
                   "  On WRONG: unlimited retries – only on CORRECT\n"
                   "  do you advance to the next level.\n"));
-
-        char target[4096];
-        first_candidate_path(cand_file, ws, target, sizeof(target));
-        ask_editor_once(target);
 
         char input[256];
         int abort_exam = 0;

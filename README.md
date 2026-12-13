@@ -33,12 +33,12 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - 🎲 **Random question per level** — levels unlock sequentially
 - 🔁 **Unlimited attempts** per level — the exam only advances on a correct answer
 - 🎯 **Always exactly 100 points**, no matter how many levels an exam has
-- ⏱️ **3-hour global timer** + automatic live countdown in the last terminal row
+- ⏱️ **3-hour global timer** — time left in the level prompt (`[L1/4 ⏱02:59:26]`)
 - 🌍 **DE / EN assignments + UI texts** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
 - 📁 **Fixed write folder** — `<exam>/WORK` is a symlink to the current level's workspace, re-pointed per level
-- 🖊 **Editor automation** — opens your `$EDITOR` (or VS Code via `--wait`) per level (`EXAM_OPEN_EDITOR=1`)
+- 📝 **Edit in a second terminal or VS Code** — the exam prints the exact file path and command per level
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
 - ✅ **Built-in self-check** — `./start.sh verify` runs all 62 reference test suites
 
@@ -47,8 +47,8 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - **bash** + standard coreutils (Linux, macOS, WSL)
 - **gcc** + **make** for the C exam
 - **Python ≥ 3.8** for the Python exams (no third-party packages)
-- an ANSI-capable terminal for the live countdown (VS Code, GNOME Terminal, iTerm2, …) —
-  when output is piped or redirected, the timer stays silent
+- an ANSI-capable terminal for colors (VS Code, GNOME Terminal, iTerm2, …) —
+  when output is piped or redirected, colors are suppressed
 
 ## 🚀 Quick start
 
@@ -93,11 +93,11 @@ every level — so there is always exactly one obvious place to write:
 cd c_exam/WORK        # ← same path for every level (Level 1, 2, 3, …)
 ```
 
-- **Editor automation:** `EXAM_OPEN_EDITOR=1` opens your editor automatically for
-  every level (without it, you are asked once: „Editor öffnen? [J/n]").
-  Order: `$EXAM_EDITOR` → `$VISUAL` → `$EDITOR` → fallback nano/vim/vi.
-  VS Code users: `EXAM_EDITOR=code` uses `code --wait` (blocks until save+close).
-  Note: the 3 h timer keeps running during an editor session (by design).
+- **Where to edit:** in a second terminal (vim/nano/…) or VS Code — the exam
+  prints the exact path and command per level:
+  `→ 2nd terminal: vim "<file>"` / `→ VS Code: code "<workspace>"`.
+  The exam terminal only grades: write your code, press ENTER.
+  Note: the 3 h timer keeps running while you edit (by design).
 - **Prompt with status:** `[L1/4 ⏱02:59:41] >>>` shows level and time left.
 - **Colors:** CORRECT green / WRONG red — only on a real TTY and without
   `NO_COLOR`; piped output stays plain.
@@ -105,7 +105,7 @@ cd c_exam/WORK        # ← same path for every level (Level 1, 2, 3, …)
   level (one task at a time). Disable: `EXAM_CLEAR_SCREEN=0`.
 - **Abort safety:** `q` now asks for confirmation ([j/N]) — no more instant quit.
 - **Persistent settings:** `~/.config/exam-tester/config` (KEY=VALUE, e.g.
-  `EXAM_LANG=en`, `EXAM_TIME=10800`, `EXAM_OPEN_EDITOR=0`). Environment
+  `EXAM_LANG=en`, `EXAM_TIME=10800`, `EXAM_CLEAR_SCREEN=0`). Environment
   variables always win over the file.
 - **Subject overview:** `./start.sh --list` (or menu option `5`) shows all
   pools per level.
@@ -138,7 +138,7 @@ export EXAM_LANG=en && ./start.sh
 `start.sh` passes `EXAM_LANG` through to all three exams, and each sub-project
 accepts it directly as well (e.g. `EXAM_LANG=en c_exam/start_exam.sh`).
 Note: the language choice also switches all **UI texts** — start-menu, exam
-banner/rules, grading lines (CORRECT/WRONG, TOTAL), the timer status line and
+banner/rules, grading lines (CORRECT/WRONG, TOTAL), the time-left display and
 the final summary follow `EXAM_LANG` (e.g. `EXAM_LANG=en ./start.sh 1` starts
 the C exam directly with an English prompt and English UI).
 
@@ -150,7 +150,7 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
 ```
 
 1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1|2|3`).
-   A live countdown appears automatically on the last terminal row.
+   The time left is shown in the level prompt (`[L1/4 ⏱02:59:26] >>>`).
 2. **Read** the assignment for level 1. It is shown in German or English — see
    **Switching the assignment language** above (default `de`; every subject ships
    both versions).
@@ -177,13 +177,13 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
 - `EXAM_FORCE_LEVELn=<subject>` forces a specific subject (only accepted if it
   exists) — useful for practicing or debugging a single exercise.
 
-## ⏱️ Live timer (automatic)
+## ⏱️ Time display
 
-The countdown starts **automatically with the exam** and runs as a status line on the
-last terminal row, refreshed **every second**:
-`⏳ Verbleibende Zeit: HH:MM:SS | Level x/y bewertet | Punkte: z/100`.
-Your exam input is never affected — the status row is reserved via an ANSI scroll
-region, and the timer is killed cleanly when the exam ends (no orphan processes).
+The time left is shown **once** — in the exam's own level prompt:
+`[L1/4 ⏱02:59:26] >>>`. There is no separate status line: concurrent writers on
+the same terminal would interleave with exam output (merged lines, cursor jumps).
+The 3 h timer runs continuously — also while you edit in a second terminal or
+VS Code (by design: realistic exam conditions).
 
 ## 🔧 Environment variables
 
