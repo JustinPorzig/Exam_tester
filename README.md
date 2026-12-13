@@ -24,7 +24,7 @@ on its own.
 ## Quick start
 
 ```bash
-git clone <your-repo-url> exam-suite   # or download & unpack the ZIP
+git clone (https://github.com/JustinPorzig/Exam_tester.git)   # or download & unpack the ZIP
 cd exam-suite
 ./start.sh
 ```
