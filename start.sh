@@ -19,9 +19,11 @@
 #   EXAM_FORCE_LEVELn=<subject-name> (nur wenn das Subject existiert),
 #   EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Default pro Exam:
 #   <repo>/WORK/<exam> – wird von start.sh gesetzt)
-# Aufgabensprache: Beim Start wird interaktiv nach DE/EN gefragt.
-#   Ist EXAM_LANG bereits gesetzt (z. B. `EXAM_LANG=en ./start.sh`),
-#   entfällt die Frage; ohne echtes Terminal gilt der Standard Deutsch.
+# Aufgabensprache: Beim Start wird interaktiv nach DE/EN gefragt – nur "d"/"D"
+#   bzw. "e"/"E" werden akzeptiert, alles andere erzeugt einen Fehler + erneute
+#   Frage. Enter/EOF (kein Terminal) = Standard EN. Ist EXAM_LANG bereits gesetzt
+#   (z. B. `EXAM_LANG=en ./start.sh`), entfällt die Frage; ungültige Werte
+#   (nicht de/en) → Fehler + Exit 2.
 # =========================================================================
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,28 +49,39 @@ if [ -f "$CONF_FILE" ]; then
 fi
 
 # ---- Aufgabensprache (DE/EN) -------------------------------------------------
-# Interaktive Auswahl beim Start. Ist EXAM_LANG bereits in der Umgebung gesetzt,
-# wird die Frage übersprungen (z. B. für Skripte: EXAM_LANG=en ./start.sh).
-# Ohne echtes Terminal (Pipe/Umleitung) gilt einfach der Standard Deutsch.
+# Interaktive Auswahl beim Start. Streng: nur "d"/"D" → Deutsch bzw. "e"/"E" →
+# Englisch; alles andere ist ein Fehler → Fehlermeldung + erneute Frage. Enter/
+# EOF (kein Terminal) = Standard EN. Ist EXAM_LANG bereits in der Umgebung
+# gesetzt, wird die Frage übersprungen (z. B. für Skripte: EXAM_LANG=en ./start.sh).
 if [ -z "${EXAM_LANG:-}" ] && [ "${1:-}" != "verify" ]; then
     if [ -t 0 ]; then
-        printf '  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D): '
-        IFS= read -r lang_choice || lang_choice=""
-        case "$(printf '%s' "${lang_choice:-}" | tr '[:upper:]' '[:lower:]')" in
-            e*) EXAM_LANG=en ;;
-            *)  EXAM_LANG=de ;;
-        esac
+        while true; do
+            printf '  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e): '
+            if ! IFS= read -r lang_choice; then
+                EXAM_LANG=en  # EOF/Ctrl-D → Standard EN
+                break
+            fi
+            _lc=$(printf '%s' "${lang_choice:-}" | tr '[:upper:]' '[:lower:]')
+            case "$_lc" in
+                d) EXAM_LANG=de; break ;;
+                e) EXAM_LANG=en; break ;;
+                *) echo "    Fehler/Error: bitte nur 'd' (Deutsch) oder 'e' (English) – erneut/retry." ;;
+            esac
+        done
     else
-        EXAM_LANG=de
+        EXAM_LANG=en
     fi
 fi
-# Auf exakt en|de normalisieren (case-insensitive; e* → en) – so bekommen Menü
-# und alle Kindprozesse (Prüfungs-Controller, Harnesses) einen
-# sauberen Wert.
-_ll=$(printf '%s' "${EXAM_LANG:-de}" | tr '[:upper:]' '[:lower:]')
+# Extern gesetztes EXAM_LANG strikt prüfen: nur de|en (case-insensitive),
+# sonst Fehler + Exit 2. So bekommen Menü und alle Kindprozesse (Prüfungs-
+# Controller, Harnesses) einen sauberen Wert.
+_ll=$(printf '%s' "${EXAM_LANG:-en}" | tr '[:upper:]' '[:lower:]')
 case "$_ll" in
-    e*) EXAM_LANG=en ;;
-    *)  EXAM_LANG=de ;;
+    de|en) EXAM_LANG="$_ll" ;;
+    *)
+        echo "Fehler/Error: EXAM_LANG='${EXAM_LANG}' ungültig/invalid (erwartet/expected: de|en)" >&2
+        exit 2
+        ;;
 esac
 export EXAM_LANG
 
@@ -76,7 +89,7 @@ menu() {
     local l_title l_1 l_2 l_3 l_4 l_5 l_0 l_timer l_lang l_choice
     if [ "${EXAM_LANG}" = "en" ]; then
         l_title="  EXAM SUITE – Please choose an exam:"
-        l_1="   1) C Exam         – 4 levels, C pool      (41 subjects)"
+        l_1="   1) C Exam         – 4 levels, C pool      (38 subjects)"
         l_2="   2) Python Basic   – 6 levels, Python pool (14 subjects)"
         l_3="   3) Python Medium  – 4 levels, Python pool (7 subjects)"
         l_4="   4) Run all exam test suites (verify)"
@@ -87,7 +100,7 @@ menu() {
         l_choice="  Choice: "
     else
         l_title="  EXAM SUITE – Bitte Prüfung wählen:"
-        l_1="   1) C Exam         – 4 Level, C-Pool      (41 Subjects)"
+        l_1="   1) C Exam         – 4 Level, C-Pool      (38 Subjects)"
         l_2="   2) Python Basic   – 6 Level, Python-Pool (14 Subjects)"
         l_3="   3) Python Medium  – 4 Level, Python-Pool (7 Subjects)"
         l_4="   4) Test-Suiten aller Exame prüfen (verify)"
@@ -121,7 +134,7 @@ start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
     # Überschreibbar via Env (z. B. EXAM_WORK_ROOT=/pfad ./start.sh 1).
     export EXAM_WORK_ROOT="${EXAM_WORK_ROOT:-$HERE/WORK/$name}"
     # Tool-Fehlermeldung in der gewählten Sprache
-    lang_ll=$(printf '%s' "${EXAM_LANG:-de}" | tr '[:upper:]' '[:lower:]')
+    lang_ll=$(printf '%s' "${EXAM_LANG:-en}" | tr '[:upper:]' '[:lower:]')
     case "$lang_ll" in
         e*) T_GCC="Error: gcc is not installed."
             T_PY="Error: python3 is not installed." ;;
@@ -185,6 +198,24 @@ list_subjects() {
     done
 }
 
+# Ctrl+C-Rückfrage: im Menü "Wirklich beenden?"; während einer Prüfung läuft
+# übernimmt der Prüfungs-Controller die Rückfrage (start.sh-Trap ist dann No-op,
+# damit nicht doppelt gefragt wird).
+_int_noop() { :; }
+_int_handler() {
+    echo ""
+    if [ "${EXAM_LANG}" = "en" ]; then
+        printf '  Really quit? [y/N]: '
+    else
+        printf '  Wirklich beenden? [j/N]: '
+    fi
+    IFS= read -r _a || _a=""
+    case "$(printf '%s' "${_a:-}" | tr '[:upper:]' '[:lower:]')" in
+        j*|y*) exit 0 ;;
+    esac
+}
+trap _int_noop INT
+
 arg="${1:-}"
 case "$arg" in
     1) start_exam "$C_DIR"; exit $? ;;
@@ -203,13 +234,21 @@ case "$arg" in
         ;;
 esac
 
+trap _int_handler INT
 while true; do
     menu
-    read -r choice || break
+    read -r choice
+    rc=$?
+    if [ "$rc" -ge 129 ]; then
+        continue  # Signal unterbrochen (Trap hat gefragt) → Menü neu zeichnen
+    fi
+    if [ "$rc" -ne 0 ]; then
+        break     # EOF → beenden
+    fi
     case "$choice" in
-        1) start_exam "$C_DIR" ;;
-        2) start_exam "$PYB_DIR" ;;
-        3) start_exam "$PYM_DIR" ;;
+        1) trap _int_noop INT; start_exam "$C_DIR"; trap _int_handler INT ;;
+        2) trap _int_noop INT; start_exam "$PYB_DIR"; trap _int_handler INT ;;
+        3) trap _int_noop INT; start_exam "$PYM_DIR"; trap _int_handler INT ;;
         4) verify_all ;;
         5) list_subjects ;;
         0|q|Q) break ;;

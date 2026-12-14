@@ -16,6 +16,7 @@
  *          NO_COLOR (Farben aus),
  *          EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; start.sh
  *          setzt <repo>/WORK/<exam>, Fallback ohne Env: <root>/state/work)
+ *          EXAM_GRADE_TIMEOUT=<sec> (Timeout je Bewertungslauf, Default 120)
  * ========================================================================= */
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+#include <ctype.h>
 #include <errno.h>
 
 /* Hinweis zu den Kompilierungs-Flags (-Wall -Wextra -Werror, siehe
@@ -52,6 +54,10 @@ static int g_levels_done = 0;
 static time_t g_start_wall = 0;
 static double g_start_mono = 0;
 static volatile sig_atomic_t g_time_up = 0;
+/* Ctrl+C: Flag setzen; die Rückfrage erfolgt in der Hauptschleife. */
+static volatile sig_atomic_t g_sigint = 0;
+/* Timeout pro Bewertungslauf in Sekunden (Env EXAM_GRADE_TIMEOUT). */
+static long g_grade_timeout = 120;
 /* UI-Sprache: 0 = Deutsch, 1 = Englisch – wird in main() aus EXAM_LANG gesetzt. */
 static int g_lang_en = 0;
 /* Wählt einen UI-Text zur Laufzeit (Deutsch/Englisch). */
@@ -113,6 +119,14 @@ static void on_alarm(int sig)
     (void)r;
     write_state(TR("ZEIT ABGELAUFEN", "TIME'S UP"));
     _exit(3);
+}
+
+/* Ctrl+C: nur ein Flag setzen – die Rückfrage ("Wirklich abbrechen?")
+ * erledigt die Hauptschleife, nicht der Signal-Handler. */
+static void on_sigint(int sig)
+{
+    (void)sig;
+    g_sigint = 1;
 }
 
 /* Führt einen Shell-Befehl aus und gibt den Exitcode zurück. */
@@ -184,13 +198,67 @@ static void print_assignment(const char *lang, const char *dir)
         fputs(line, stdout);
     fclose(f);
 }
-/* Baut die Kandidaten-Datei(en) im Workspace auf, falls nicht vorhanden. */
-static void ensure_candidate_files(const char *ws, const char *cand_file)
+/* Optionale Gewicht-Datei pro Subject (1 = Default); Grundlage für die
+ * gewählte Zufallsauswahl im C-Prüfer. */
+static int read_weight(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    if (f == NULL)
+        return 1;
+    int w = 1;
+    if (fscanf(f, "%d", &w) != 1 || w < 1)
+        w = 1;
+    fclose(f);
+    return w;
+}
+
+/* Extrahiert die erste Zeile, die wie eine Funktions-Prototyp-Deklaration
+ * aussieht (beginnt mit Bezeichner oder Stern, enthält '(', endet auf
+ * ");"), aus dem Aufgabentext – Grundlage für den Auto-Prefill der
+ * Kandidaten-Datei. */
+static void extract_prototype(const char *assignment_path, char *out, size_t n)
+{
+    out[0] = '\0';
+    FILE *f = fopen(assignment_path, "r");
+    if (f == NULL)
+        return;
+    char line[1024];
+    while (fgets(line, sizeof(line), f) != NULL)
+    {
+        size_t l = strlen(line);
+        while (l > 0 && (line[l - 1] == '\n' || line[l - 1] == '\r' ||
+                         line[l - 1] == ' ' || line[l - 1] == '\t'))
+            line[--l] = '\0';
+        size_t s = 0;
+        while (line[s] == ' ' || line[s] == '\t')
+            s++;
+        const char *t = line + s;
+        if (t[0] == '\0' || t[0] == '-' || t[0] == '#' || t[0] == '/')
+            continue;
+        if (strchr(t, '(') == NULL)
+            continue;
+        size_t len = strlen(t);
+        if (len < 3 || strcmp(t + len - 2, ");") != 0)
+            continue;
+        if (!(isalpha((unsigned char)t[0]) || t[0] == '_' || t[0] == '*'))
+            continue;
+        snprintf(out, n, "%s", t);
+        break;
+    }
+    fclose(f);
+}
+
+/* Baut die Kandidaten-Datei(en) im Workspace auf, falls nicht vorhanden.
+ * proto != NULL && proto[0] != '\0': die erste neu angelegte Datei bekommt
+ * die Prototyp-Zeile als Zeile 1 (Auto-Prefill, nur Funktionstyp). */
+static void ensure_candidate_files(const char *ws, const char *cand_file,
+                                   const char *proto)
 {
     FILE *f = fopen(cand_file, "r");
     if (f == NULL)
         return;
     char entry[256];
+    int prefilled = 0;
     while (fgets(entry, sizeof(entry), f) != NULL)
     {
         size_t n = strlen(entry);
@@ -205,7 +273,14 @@ static void ensure_candidate_files(const char *ws, const char *cand_file)
         {
             FILE *nf = fopen(path, "w");
             if (nf != NULL)
+            {
+                if (!prefilled && proto != NULL && proto[0] != '\0')
+                {
+                    fprintf(nf, "%s\n", proto);
+                    prefilled = 1;
+                }
                 fclose(nf);
+            }
         }
     }
     fclose(f);
@@ -353,9 +428,13 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
                  const char *cflags)
 {
     char cmd[8192];
-    char harness[4096], test_bin[4096];
+    char harness[4096], test_bin[4096], build[4096];
     snprintf(harness, sizeof(harness), "%s/harness.c", ex_dir);
-    snprintf(test_bin, sizeof(test_bin), "%s/test_bin", ws);
+    /* Build-Artefakte (test_bin, Kandidaten-Binary) landen versteckt in
+     * <ws>/.build, damit der Workspace nur Kandidaten-Quellen zeigt. */
+    snprintf(build, sizeof(build), "%s/.build", ws);
+    mkdir_p(build);
+    snprintf(test_bin, sizeof(test_bin), "%s/.build/test_bin", ws);
 
     int rc = 0;
     if (strcmp(type, "program") == 0)
@@ -374,7 +453,7 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
         }
         /* 2) Kandidaten-Programm kompilieren (alle *.c im Workspace) */
         char cand[4096];
-        snprintf(cand, sizeof(cand), "%s/candidate", ws);
+        snprintf(cand, sizeof(cand), "%s/.build/candidate", ws);
         snprintf(cmd, sizeof(cmd),
                  "gcc %s -o \"%s\" \"%s\"/*.c 2>&1", cflags, cand, ws);
         printf(TR("\n>>> Kompiliere Kandidaten ...\n",
@@ -385,8 +464,9 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
                       ">>> Compilation failed – 0 points.\n"));
             return 0;
         }
-        /* 3) Tests fahren */
-        snprintf(cmd, sizeof(cmd), "\"%s\" \"%s\"", test_bin, cand);
+        /* 3) Tests fahren (mit Timeout gegen Endlosschleifen) */
+        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\" \"%s\"",
+                 g_grade_timeout, test_bin, cand);
         rc = run_shell(cmd);
     }
     else /* function */
@@ -403,9 +483,14 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
                       ">>> Compilation failed – 0 points.\n"));
             return 0;
         }
-        snprintf(cmd, sizeof(cmd), "\"%s\"", test_bin);
+        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\"",
+                 g_grade_timeout, test_bin);
         rc = run_shell(cmd);
     }
+    if (rc == 124)
+        printf(TR("\n>>> Bewertung-Timeout nach %ld Sekunden – 0 Punkte.\n",
+                  "\n>>> Grading timeout after %ld seconds – 0 points.\n"),
+               g_grade_timeout);
     return (rc == 0) ? 1 : 0;
 }
 static void banner(void)
@@ -456,10 +541,10 @@ int main(int argc, char **argv)
     g_start_mono = mono_now();
 
     const char *env_lang = getenv("EXAM_LANG");
-    /* Auf exakt "en"/"de" normalisieren: case-insensitive, alles was mit 'e'
-     * beginnt zählt als Englisch (sonst würde assignment_EN.txt gesucht und
-     * die UI bliebe Deutsch). */
+    /* Strict: nur "de"/"en" (case-insensitive) werden akzeptiert; alles
+     * andere ist ein Fehler -> Warnung + Default EN. */
     char lang_buf[64];
+    lang_buf[0] = '\0';
     size_t li = 0;
     if (env_lang != NULL)
     {
@@ -470,7 +555,21 @@ int main(int argc, char **argv)
         }
         lang_buf[li] = '\0';
     }
-    const char *lang = (lang_buf[0] == 'e') ? "en" : "de";
+    const char *lang;
+    if (lang_buf[0] == '\0')
+        lang = "en"; /* Default: Englisch */
+    else if (strcmp(lang_buf, "de") == 0)
+        lang = "de";
+    else if (strcmp(lang_buf, "en") == 0)
+        lang = "en";
+    else
+    {
+        fprintf(stderr,
+                "EXAM_LANG='%s' ungültig (erwartet: de|en) – Default EN.\n"
+                "EXAM_LANG='%s' invalid (expected: de|en) – default EN.\n",
+                env_lang, env_lang);
+        lang = "en";
+    }
     g_lang_en = (strcmp(lang, "en") == 0);
     g_color = isatty(STDOUT_FILENO) && getenv("NO_COLOR") == NULL;
     {
@@ -480,11 +579,19 @@ int main(int argc, char **argv)
     const char *env_time = getenv("EXAM_TIME");
     if (env_time != NULL && env_time[0] != '\0')
         g_limit = strtol(env_time, NULL, 10);
+    const char *env_gt = getenv("EXAM_GRADE_TIMEOUT");
+    if (env_gt != NULL && env_gt[0] != '\0')
+    {
+        long t = strtol(env_gt, NULL, 10);
+        if (t > 0)
+            g_grade_timeout = t;
+    }
     const char *env_cflags = getenv("EXAM_CFLAGS");
     const char *cflags = (env_cflags != NULL && env_cflags[0] != '\0')
                          ? env_cflags : DEFAULT_CFLAGS;
 
     signal(SIGALRM, on_alarm);
+    signal(SIGINT, on_sigint);
     {
         struct itimerval it;
         it.it_value.tv_sec = g_limit;
@@ -549,7 +656,33 @@ int main(int argc, char **argv)
                        force_var, force);
         }
         if (chosen == NULL)
-            chosen = names[level - 1][rand() % n];
+        {
+            /* Gewichtete Auswahl: optionale Datei "weight" pro Subject
+             * (Ganzzahl >= 1, Default 1); ohne weight-Dateien uniform. */
+            int total = 0;
+            int wts[64];
+            for (int i = 0; i < n; i++)
+            {
+                char wp[4096];
+                snprintf(wp, sizeof(wp), "%s/%s/weight", level_dir,
+                         names[level - 1][i]);
+                wts[i] = read_weight(wp);
+                total += wts[i];
+            }
+            int r = rand() % total;
+            int acc = 0;
+            for (int i = 0; i < n; i++)
+            {
+                acc += wts[i];
+                if (r < acc)
+                {
+                    chosen = names[level - 1][i];
+                    break;
+                }
+            }
+            if (chosen == NULL)
+                chosen = names[level - 1][n - 1];
+        }
 
         char ex_dir[4096];
         snprintf(ex_dir, sizeof(ex_dir), "%s/%s", level_dir, chosen);
@@ -577,7 +710,21 @@ int main(int argc, char **argv)
         char ws[4096];
         snprintf(ws, sizeof(ws), "%s/level%d/%s", g_work_root, level, chosen);
         mkdir_p(ws);
-        ensure_candidate_files(ws, cand_file);
+        /* Auto-Prefill: bei Funktionstyp den Prototyp aus dem Aufgabentext
+         * in die erste Kandidaten-Datei schreiben (Programm: nicht). */
+        char proto[1024] = "";
+        if (strcmp(type, "function") == 0)
+        {
+            char apath[4096];
+            snprintf(apath, sizeof(apath), "%s/assignment_%s.txt", ex_dir, lang);
+            extract_prototype(apath, proto, sizeof(proto));
+            if (proto[0] == '\0')
+            {
+                snprintf(apath, sizeof(apath), "%s/assignment_en.txt", ex_dir);
+                extract_prototype(apath, proto, sizeof(proto));
+            }
+        }
+        ensure_candidate_files(ws, cand_file, proto);
 
         char target[4096];
         first_candidate_path(cand_file, ws, target, sizeof(target));
@@ -591,6 +738,9 @@ int main(int argc, char **argv)
         printf(TR("      cd \"%s\"   (pro Level Unterordner levelN/…)\n",
                   "      cd \"%s\"   (level subfolder levelN/… per level)\n"), g_work_root);
         printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
+        if (proto[0] != '\0')
+            printf(TR("  Prototyp vorbefüllt: %s\n",
+                      "  Prototype prefilled : %s\n"), proto);
         printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
         printf("------------------------------------------------------------\n");
         printf(TR("  → 2. Terminal:    vim \"%s\"\n",
@@ -611,6 +761,16 @@ int main(int argc, char **argv)
         int attempts = 0;
         for (;;)
         {
+            if (g_sigint)
+            {
+                g_sigint = 0;
+                if (confirm_abort())
+                {
+                    abort_exam = 1;
+                    break;
+                }
+                continue;
+            }
             if (g_time_up || time_left() <= 0)
             {
                 printf(TR("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.\n",
@@ -623,6 +783,17 @@ int main(int argc, char **argv)
             fflush(stdout);
             if (fgets(input, sizeof(input), stdin) == NULL)
             {
+                if (errno == EINTR)
+                {
+                    /* Ctrl+C: Rückfrage statt sofortigem Abbruch */
+                    g_sigint = 0;
+                    if (confirm_abort())
+                    {
+                        abort_exam = 1;
+                        break;
+                    }
+                    continue;
+                }
                 abort_exam = 1;
                 break;
             }

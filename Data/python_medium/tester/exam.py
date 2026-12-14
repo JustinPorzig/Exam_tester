@@ -17,7 +17,9 @@ unbegrenzt erneut versuchen (erst bei RICHTIG Weitergang), 'q' bricht ab.
 WORK_ROOT (Ablage für Kandidaten-Code) kommt aus EXAM_WORK_ROOT – start.sh
 setzt <repo>/WORK/<exam>; Fallback ohne Env: <root>/state/work.
 
-Env: EXAM_LANG=de|en, EXAM_TIME=<sek> (Default 10800),
+Env: EXAM_LANG=de|en (strikt; ungültig -> Warnung + Default en),
+     EXAM_TIME=<sek> (Default 10800),
+     EXAM_GRADE_TIMEOUT=<sek> (Timeout je Harness-Lauf, Default 120),
      EXAM_FORCE_LEVEL1..N=<subject-name> (Üben/Debuggen; nur wenn vorhanden),
      EXAM_CLEAR_SCREEN=0 (aus),
      NO_COLOR (Farben aus),
@@ -50,6 +52,7 @@ g_time_up = False
 g_lang_en = False  # UI-Sprache (Englisch) – wird in main() aus EXAM_LANG gesetzt
 g_color = False    # Farben nur bei echtem TTY und ohne NO_COLOR
 g_clear = False    # Screen vor jedem Level (ab Level 2) leeren
+g_grade_timeout = 120  # Sekunden pro Harness-Lauf (Env EXAM_GRADE_TIMEOUT)
 
 
 def tr(de, en):
@@ -112,10 +115,28 @@ def print_assignment(lang, ex_dir):
         sys.stdout.write(f.read())
 
 
-def ensure_candidate_files(ws, manifest):
-    """Legt Kandidaten-Datei(en) aus dem Manifest an, falls nicht vorhanden."""
+def extract_prototype_py(assignment_path):
+    """Erste Zeile des Aufgabentexts, die wie eine Funktionssignatur
+    aussieht (beginnt mit 'def ') – Grundlage für den Auto-Prefill der
+    Kandidaten-Datei (nur Funktionstyp)."""
+    try:
+        with open(assignment_path, encoding="utf-8") as f:
+            for line in f:
+                t = line.strip()
+                if t.startswith("def "):
+                    return t
+    except OSError:
+        pass
+    return ""
+
+
+def ensure_candidate_files(ws, manifest, proto=""):
+    """Legt Kandidaten-Datei(en) aus dem Manifest an, falls nicht vorhanden.
+    proto: wenn nicht leer, bekommt die erste neu angelegte Datei diese Zeile
+    als Zeile 1 (Auto-Prefill des Funktionssignatur-Prototyps)."""
     if not os.path.isfile(manifest):
         return
+    prefilled = False
     with open(manifest, encoding="utf-8") as f:
         for entry in f:
             entry = entry.strip()
@@ -123,7 +144,12 @@ def ensure_candidate_files(ws, manifest):
                 continue  # Platzhalter: Kandidat legt die Datei selbst an
             p = os.path.join(ws, entry)
             if not os.path.exists(p):
-                open(p, "w").close()
+                if proto and not prefilled:
+                    with open(p, "w", encoding="utf-8") as nf:
+                        nf.write(proto + "\n")
+                    prefilled = True
+                else:
+                    open(p, "w").close()
 
 
 def primary_candidate(ex_dir, chosen):
@@ -155,15 +181,17 @@ def grade(ex_dir, ws, cand_path):
     """Führt den Harness gegen die Kandidaten-Datei aus; True = bestanden."""
     harness = os.path.join(ex_dir, "harness.py")
     cmd = [sys.executable, harness, cand_path]
+    timeout_s = g_grade_timeout
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=timeout_s)
         out = (r.stdout or "") + (r.stderr or "")
         if out.strip():
             print(out.rstrip())
         return r.returncode == 0
     except subprocess.TimeoutExpired:
-        print(tr(">>> Timeout nach 300 Sekunden – 0 Punkte.",
-                 ">>> Timeout after 300 seconds – 0 points."))
+        print(tr(f">>> Bewertung-Timeout nach {timeout_s} Sekunden – 0 Punkte.",
+                 f">>> Grading timeout after {timeout_s} seconds – 0 points."))
         return False
 
 
@@ -218,10 +246,19 @@ def main():
     # <repo>/WORK/<exam> gesetzt); Fallback ohne Env: <root>/state/work.
     g_work_root = (os.environ.get("EXAM_WORK_ROOT") or "").strip() or \
         os.path.join(g_root, "state", "work")
-    # Auf exakt "en"/"de" normalisieren: case-insensitive, beginnt mit 'e' → Englisch
-    # (sonst würde assignment_EN.txt gesucht und fände sich nie).
+    # Strict: nur "de"/"en" (case-insensitive) werden akzeptiert; alles
+    # andere ist ein Fehler -> Warnung + Default EN.
     _raw_lang = (os.environ.get("EXAM_LANG") or "").strip().lower()
-    lang = "en" if _raw_lang.startswith("e") else "de"
+    if _raw_lang == "":
+        lang = "en"  # Default: Englisch
+    elif _raw_lang == "de":
+        lang = "de"
+    elif _raw_lang == "en":
+        lang = "en"
+    else:
+        print(f"EXAM_LANG='{_raw_lang}' ungültig/invalid (erwartet/expected: de|en) – Default EN.",
+              file=sys.stderr)
+        lang = "en"
     g_lang_en = (lang == "en")
     g_color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
     g_clear = sys.stdout.isatty() and os.environ.get("EXAM_CLEAR_SCREEN", "1") != "0"
@@ -229,6 +266,12 @@ def main():
         g_limit = int(os.environ.get("EXAM_TIME", str(DEFAULT_TIME)))
     except ValueError:
         g_limit = DEFAULT_TIME
+    try:
+        _gt = int(os.environ.get("EXAM_GRADE_TIMEOUT", "120"))
+        if _gt > 0:
+            g_grade_timeout = _gt
+    except ValueError:
+        pass
     g_score = 0
     os.makedirs(os.path.join(g_root, "state"), exist_ok=True)
     wipe_old_attempt(os.path.join(g_root, "state"))
@@ -290,7 +333,22 @@ def main():
 
         ws = os.path.join(g_work_root, level_name, chosen)
         os.makedirs(ws, exist_ok=True)
-        ensure_candidate_files(ws, os.path.join(ex_dir, "candidate_file"))
+        # Auto-Prefill: bei Funktionstyp den Prototyp aus dem Aufgabentext
+        # in die erste Kandidaten-Datei schreiben (Programm: nicht).
+        proto = ""
+        try:
+            with open(os.path.join(ex_dir, "type"), encoding="utf-8") as tf:
+                subject_type = tf.read().strip()
+        except OSError:
+            subject_type = ""
+        if subject_type == "function":
+            proto = extract_prototype_py(
+                os.path.join(ex_dir, f"assignment_{lang}.txt"))
+            if not proto:
+                proto = extract_prototype_py(
+                    os.path.join(ex_dir, "assignment_en.txt"))
+        ensure_candidate_files(ws, os.path.join(ex_dir, "candidate_file"),
+                               proto)
         cand = primary_candidate(ex_dir, chosen)
 
         print("\n------------------------------------------------------------")
@@ -300,6 +358,9 @@ def main():
         print(tr(f"     cd \"{g_work_root}\"   (pro Level Unterordner levelN/…)",
                  f"     cd \"{g_work_root}\"   (level subfolder levelN/… per level)"))
         print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
+        if proto:
+            print(tr(f"  Prototyp vorbefüllt: {proto}",
+                     f"  Prototype prefilled : {proto}"))
         cand_path = os.path.join(ws, cand)
         print("------------------------------------------------------------")
         print(tr(f"  → 2. Terminal:    vim \"{cand_path}\"",
@@ -323,7 +384,14 @@ def main():
                 timeout_hit = True
                 break
             print(f"[L{i + 1}/{num_levels} ⏱{fmt_left()}] >>> ", end="", flush=True)
-            line = sys.stdin.readline()
+            try:
+                line = sys.stdin.readline()
+            except KeyboardInterrupt:
+                # Ctrl+C: Rückfrage statt sofortigem Abbruch
+                if confirm_abort():
+                    abort_exam = True
+                    break
+                continue
             if line == "":
                 abort_exam = True
                 break
@@ -332,7 +400,14 @@ def main():
                     abort_exam = True
                     break
                 continue
-            passed = grade(ex_dir, ws, os.path.join(ws, cand))
+            try:
+                passed = grade(ex_dir, ws, os.path.join(ws, cand))
+            except KeyboardInterrupt:
+                # Ctrl+C während der Bewertung: Rückfrage, dann.retry weiter
+                if confirm_abort():
+                    abort_exam = True
+                    break
+                continue
             attempts += 1
             pts_i = pts[i]
             if passed:
