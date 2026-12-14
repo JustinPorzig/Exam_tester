@@ -3,9 +3,9 @@ Expected files   : ft_swap.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write a function that swaps the contents of two integers the adresses of which
-are passed as parameters.
+Schreibe eine Funktion, die die Inhalte von zwei Integer-Zahlen vertauscht,
+deren Adressen als Parameter übergeben werden.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
-void	ft_swap(int *a, int *b);
+voidft_swap(int *a, int *b);

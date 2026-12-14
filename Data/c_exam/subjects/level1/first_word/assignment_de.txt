@@ -3,16 +3,16 @@ Expected files   : first_word.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string and displays its first word, followed by a
-newline.
+Schreibe ein Programm, das einen String entgegennimmt und dessen erstes Wort,
+gefolgt von einem Newline, ausgibt.
 
-A word is a section of string delimited by spaces/tabs or by the start/end of
-the string.
+Ein Wort ist ein Abschnitt des Strings, der durch Leerzeichen/Tabs oder durch
+den Anfang bzw. das Ende des Strings begrenzt wird.
 
-If the number of parameters is not 1, or if there are no words, simply display
-a newline.
+Ist die Anzahl der Parameter nicht 1 oder gibt es keine Wörter, gib einfach
+einen Newline aus.
 
-Examples:
+Beispiele:
 
 $> ./first_word "FOR PONY" | cat -e
 FOR$

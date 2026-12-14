@@ -12,10 +12,10 @@ Constraints:
 - If the entire string is already a palindrome -> 0 cuts.
 - In the worst case (all characters are distinct), the result is len(s) - 1 cuts.
 
-Funktions-Signatur:
+Function signature:
 def palindrome_partitioner(s: str) -> int:
 
-Beispiele:
+Examples:
   palindrome_partitioner("aab")  ->  1
   palindrome_partitioner("aba")  ->  0
   palindrome_partitioner("abc")  ->  2

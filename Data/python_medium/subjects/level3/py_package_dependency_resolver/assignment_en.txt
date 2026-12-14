@@ -29,10 +29,10 @@ Notes:
 - A package cannot be installed until all its dependencies are installed
 - If any circular dependency exists, no valid installation order is possible
 
-Funktions-Signatur:
+Function signature:
 def package_dependency_resolver(packages: dict[str, list[str]]) -> list[str]:
 
-Beispiele:
+Examples:
   package_dependency_resolver({"app": ["database"], "database": ["driver"], "driver": []})  ->  ["driver", "database", "app"]
   package_dependency_resolver({"A": [], "B": ["A"], "C": ["A", "B"]})  ->  ["A", "B", "C"]
   package_dependency_resolver({})  ->  []

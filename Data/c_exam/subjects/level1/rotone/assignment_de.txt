@@ -3,16 +3,16 @@ Expected files   : rotone.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string and displays it, replacing each of its
-letters by the next one in alphabetical order.
+Schreibe ein Programm, das einen String entgegennimmt und ihn ausgibt, wobei
+jedes Zeichen durch das nächste im Alphabet ersetzt wird.
 
-'z' becomes 'a' and 'Z' becomes 'A'. Case remains unaffected.
+'z' wird 'a' und 'Z' wird 'A'. Die Groß-/Kleinschreibung bleibt unberührt.
 
-The output will be followed by a \n.
+Die Ausgabe wird von einem \n gefolgt.
 
-If the number of arguments is not 1, the program displays \n.
+Ist die Anzahl der Argumente nicht 1, gibt das Programm einen \n aus.
 
-Example:
+Beispiel:
 
 $>./rotone "abc"
 bcd

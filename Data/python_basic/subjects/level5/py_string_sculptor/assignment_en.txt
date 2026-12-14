@@ -7,10 +7,10 @@ Non-alphabetic characters remain unchanged and are NOT counted in the
 alternation index.
 The first alphabetic character should be lowercase, the second uppercase, etc.
 
-Funktions-Signatur:
+Function signature:
 def string_sculptor(text: str) -> str:
 
-Beispiele:
+Examples:
   string_sculptor("hello")  ->  "hElLo"
   string_sculptor("Hello World")  ->  "hElLo WoRlD"
   string_sculptor("   hello   ")  ->  "   hElLo   "

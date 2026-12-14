@@ -3,14 +3,16 @@ Expected files   : last_word.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string and displays its last word followed by a \n.
+Schreibe ein Programm, das einen String entgegennimmt und dessen letztes Wort,
+gefolgt von einem \n, ausgibt.
 
-A word is a section of string delimited by spaces/tabs or by the start/end of
-the string.
+Ein Wort ist ein Abschnitt des Strings, der durch Leerzeichen/Tabs oder durch
+den Anfang bzw. das Ende des Strings begrenzt wird.
 
-If the number of parameters is not 1, or there are no words, display a newline.
+Ist die Anzahl der Parameter nicht 1 oder gibt es keine Wörter, gib einen
+Newline aus.
 
-Example:
+Beispiel:
 
 $> ./last_word "FOR PONY" | cat -e
 PONY$

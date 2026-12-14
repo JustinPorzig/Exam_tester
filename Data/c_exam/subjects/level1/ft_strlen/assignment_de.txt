@@ -3,8 +3,8 @@ Expected files   : ft_strlen.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write a function that returns the length of a string.
+Schreibe eine Funktion, die die Länge eines Strings zurückgibt.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
-int	ft_strlen(char *str);
+intft_strlen(char *str);

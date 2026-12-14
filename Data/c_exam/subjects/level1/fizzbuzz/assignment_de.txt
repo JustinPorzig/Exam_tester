@@ -3,16 +3,17 @@ Expected files   : fizzbuzz.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that prints the numbers from 1 to 100, each separated by a
-newline.
+Schreibe ein Programm, das die Zahlen von 1 bis 100 ausgibt, jeweils getrennt
+durch einen Newline.
 
-If the number is a multiple of 3, it prints 'fizz' instead.
+Ist die Zahl ein Vielfaches von 3, wird stattdessen 'fizz' ausgegeben.
 
-If the number is a multiple of 5, it prints 'buzz' instead.
+Ist die Zahl ein Vielfaches von 5, wird stattdessen 'buzz' ausgegeben.
 
-If the number is both a multiple of 3 and a multiple of 5, it prints 'fizzbuzz' instead.
+Ist die Zahl sowohl ein Vielfaches von 3 als auch ein Vielfaches von 5, wird
+stattdessen 'fizzbuzz' ausgegeben.
 
-Example:
+Beispiel:
 
 $>./fizzbuzz
 1

@@ -3,11 +3,11 @@ Expected files   : ft_putstr.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a function that displays a string on the standard output.
+Schreibe eine Funktion, die einen String auf dem Standard-Output ausgibt.
 
-The pointer passed to the function contains the address of the string's first
-character.
+Der an die Funktion übergebene Pointer enthält die Adresse des ersten Zeichens
+des Strings.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
-void	ft_putstr(char *str);
+voidft_putstr(char *str);

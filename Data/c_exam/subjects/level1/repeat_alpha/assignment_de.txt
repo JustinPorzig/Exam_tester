@@ -3,17 +3,17 @@ Expected files   : repeat_alpha.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program called repeat_alpha that takes a string and display it
-repeating each alphabetical character as many times as its alphabetical index,
-followed by a newline.
+Schreibe ein Programm namens repeat_alpha, das einen String entgegennimmt und
+jedes alphabetische Zeichen soviele Male wiederholt, wie sein Index im Alphabet
+ist, gefolgt von einem Newline.
 
-'a' becomes 'a', 'b' becomes 'bb', 'e' becomes 'eeeee', etc...
+'a' wird 'a', 'b' wird 'bb', 'e' wird 'eeeee' usw...
 
-Case remains unchanged.
+Die Groß-/Kleinschreibung bleibt unverändert.
 
-If the number of arguments is not 1, just display a newline.
+Ist die Anzahl der Argumente nicht 1, gib einfach einen Newline aus.
 
-Examples:
+Beispiele:
 
 $>./repeat_alpha "abc"
 abbccc

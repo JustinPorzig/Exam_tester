@@ -5,10 +5,10 @@ Write a function that checks if two strings are anagrams.
 They must contain exactly the same letters with the same quantity,
 ignoring case and spaces.
 
-Funktions-Signatur:
+Function signature:
 def anagram(s1: str, s2: str) -> bool:
 
-Beispiele:
+Examples:
   anagram("listen", "silent")  ->  True
   anagram("Triangle", "Integral")  ->  True
   anagram("Dormitory", "Dirty Room")  ->  True

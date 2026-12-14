@@ -3,11 +3,12 @@ Expected files   : ft_atoi.c
 Allowed functions: None
 --------------------------------------------------------------------------------
 
-Write a function that converts the string argument str to an integer (type int)
-and returns it.
+Schreibe eine Funktion, die das String-Argument str in eine Integer-Zahl
+(Typ int) umwandelt und zurückgibt.
 
-It works much like the standard atoi(const char *str) function, see the man.
+Sie funktioniert ähnlich wie die Standard-Funktion atoi(const char *str),
+siehe die man-Page.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
-int	ft_atoi(const char *str);
+intft_atoi(const char *str);

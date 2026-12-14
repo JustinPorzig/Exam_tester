@@ -5,7 +5,7 @@
 ### Three self-contained 42-exam-style simulators — C · Python Basic · Python Medium
 
 [![Modeled after](https://img.shields.io/badge/modeled%20after-42exam.net-2c3e50?style=flat-square)](https://42exam.net)
-![C exam](https://img.shields.io/badge/C%20exam-41%20subjects-00599C?style=flat-square)
+![C exam](https://img.shields.io/badge/C%20exam-38%20subjects-00599C?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-14%20%2B%207%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-lightgrey?style=flat-square)
@@ -22,7 +22,7 @@
 
 | Exam | Levels | Score split | Subjects | Start |
 |---|---|---|---|---|
-| **C Exam** (`Data/c_exam/`) | 4 | 4 × 25 = **100** | **41** | `./start.sh 1` |
+| **C Exam** (`Data/c_exam/`) | 4 | 4 × 25 = **100** | **38** | `./start.sh 1` |
 | **Python Basic Exam** (`Data/python_basic/`) | 6 | 4 × 17 + 2 × 16 = **100** | **14** | `./start.sh 2` |
 | **Python Medium Exam** (`Data/python_medium/`) | 4 | 4 × 25 = **100** | **7** | `./start.sh 3` |
 
@@ -33,12 +33,12 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make verify` / `mak
 ## 🧩 Subject pools
 
 <details>
-<summary>⚙️ C Exam — 41 subjects (4 levels)</summary>
+<summary>⚙️ C Exam — 38 subjects (4 levels)</summary>
 
 | Level | Subjects |
 |-------|----------|
 | 1 | first_word, fizzbuzz, ft_putstr, ft_strcpy, ft_strlen, ft_swap, repeat_alpha, rev_print, rot_13, rotone, search_and_replace, ulstr |
-| 2 | alpha_mirror, camel_to_snake, do_op, ft_atoi, ft_strcmp, ft_strcspn, ft_strdup, ft_strpbrk, ft_strrev, ft_strspn, inter, last_word, snake_to_camel, union, wdmatch |
+| 2 | alpha_mirror, ft_atoi, ft_strcmp, ft_strcspn, ft_strdup, ft_strpbrk, ft_strrev, ft_strspn, inter, last_word, union, wdmatch |
 | 3 | epur_str, expand_str, ft_list_size, ft_range, ft_rrange, rstr_capitalizer, str_capitalizer |
 | 4 | flood_fill, ft_itoa, ft_list_foreach, ft_list_remove_if, ft_split, sort_int_tab, sort_list |
 
@@ -82,7 +82,12 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make verify` / `mak
 - 📁 **Central candidate folder** — all candidate code lives in `<repo>/WORK/<exam>/` (created at runtime, one folder per exam)
 - 📝 **Edit in a second terminal or VS Code** — the exam prints the exact file path and command per level
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
-- ✅ **Built-in self-check** — `./start.sh verify` runs all 62 reference test suites
+- ✅ **Built-in self-check** — `./start.sh verify` runs all 59 reference test suites
+- 🧪 **Prototype prefill** — function-type subjects start with the function signature from the assignment as line 1 of your file (program-type subjects start empty)
+- 📚 **Candidate-written list headers** — the `ft_list*` subjects expect you to write `ft_list.h` yourself (empty placeholder is created; `sort_list` uses the tester-provided `list.h`)
+- ⚖️ **Weighted C selection** — subjects with a `weight` file (≥1, default 1) are drawn more often in the C exam
+- ⏳ **Grading timeout** — infinite loops in graded code are killed after `EXAM_GRADE_TIMEOUT` seconds (default 120) → 0 points, exam continues
+- 🛑 **Ctrl+C asks first** — aborting always requires confirmation ([j/N]); build artifacts stay hidden in `<workspace>/.build/`
 
 ## 🧰 Requirements
 
@@ -105,12 +110,12 @@ cd Exam_tester
 The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./start.sh verify`:
 
 ```text
-  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D): e
+  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e): e
 
 ============================================================
   EXAM SUITE – Bitte Prüfung wählen:
 ============================================================
-   1) C Exam         – 4 Level, C-Pool      (41 Subjects)
+   1) C Exam         – 4 Level, C-Pool      (38 Subjects)
    2) Python Basic   – 6 Level, Python-Pool (14 Subjects)
    3) Python Medium  – 4 Level, Python-Pool (7 Subjects)
    4) Test-Suiten aller Exame prüfen (verify)
@@ -148,7 +153,7 @@ cd WORK/c_exam         # ← fixed folder; level sub-folders per level
   `NO_COLOR`; piped output stays plain.
 - **Screen per level:** from level 2 on, the screen is cleared before each new
   level (one task at a time). Disable: `EXAM_CLEAR_SCREEN=0`.
-- **Abort safety:** `q` now asks for confirmation ([j/N]) — no more instant quit.
+- **Abort safety:** `q` and Ctrl+C ask for confirmation ([j/N]) — no more instant quit.
 - **Persistent settings:** `~/.config/exam-tester/config` (KEY=VALUE, e.g.
   `EXAM_LANG=en`, `EXAM_TIME=10800`, `EXAM_CLEAR_SCREEN=0`). Environment
   variables always win over the file.
@@ -164,14 +169,17 @@ Every subject ships its assignment in **German** (`assignment_de.txt`) and
 assignments should use —
 
 ```text
-  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D):
+  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e):
 ```
 
-press **D** (or just Enter) for German, **E** for English. The choice applies to
+press **d** for German, **e** for English. The choice is **strict**: only `d`/`D`
+and `e`/`E` are accepted — anything else prints an error and asks again. Default
+(and EOF / no interactive terminal): **English**. The choice applies to
 every exam started from that run.
 
 **Non-interactive:** set `EXAM_LANG` in the environment — when it is already set,
-the question is skipped (handy for scripts, CI, or direct exam starts):
+the question is skipped (handy for scripts, CI, or direct exam starts). Values
+other than `de`/`en` (case-insensitive) are rejected with an error (exit 2):
 
 ```bash
 EXAM_LANG=en ./start.sh        # menu, assignments in English (no question)
@@ -197,7 +205,7 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
 1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1|2|3`).
    The time left is shown in the level prompt (`[L1/4 ⏱02:59:26] >>>`).
 2. **Read** the assignment for level 1. It is shown in German or English — see
-   **Switching the assignment language** above (default `de`; every subject ships
+   **Switching the assignment language** above (default `en`; every subject ships
    both versions).
 3. **Write** your solution in the workspace path the exam prints for you
    (`WORK/<exam>/levelN/<subject>/…`). The expected file name(s) are listed in the
@@ -236,8 +244,9 @@ All variables are passed through by `start.sh` and work in every exam:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `EXAM_LANG` | `de` | assignment language (`de`/`en`) — `start.sh` asks interactively when unset |
+| `EXAM_LANG` | `en` | assignment language (`de`/`en`, strict) — `start.sh` asks interactively when unset; invalid values → error + exit 2 |
 | `EXAM_TIME` | `10800` | overall timer in seconds (3 h) |
+| `EXAM_GRADE_TIMEOUT` | `120` | timeout per grading run in seconds (kills infinite loops → 0 points, exam continues) |
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
 | `EXAM_FORCE_LEVEL1..6` | – | force a specific subject directory (only if it exists) |
 | `EXAM_WORK_ROOT` | `<repo>/WORK/<exam>` | candidate-code storage — set per exam by `start.sh`; export to override |
@@ -249,7 +258,7 @@ All variables are passed through by `start.sh` and work in every exam:
 ```
 
 This runs the test suite of all three exams against the reference solutions in
-`refs/`. Expected result: C → `PASS=41 FAIL=0 SKIP=0`, Python Basic →
+`refs/`. Expected result: C → `PASS=38 FAIL=0 SKIP=0`, Python Basic →
 `PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`.
 Per exam you can also run `make verify` (or `./run_tests.sh`) directly from
 inside `Data/<exam>/`.
@@ -267,10 +276,10 @@ Exam_tester/
 ├── LICENSE                   # MIT
 ├── .gitignore
 ├── Data/
-│   ├── c_exam/              # C exam (4 levels, 41 subjects)
+│   ├── c_exam/              # C exam (4 levels, 38 subjects)
 │   │   ├── Makefile         # make exam / verify / clean
 │   │   ├── run_tests.sh
-│   │   ├── subjects/level1..4/<name>/   # assignment_de/en.txt, harness.c, type, candidate_file
+│   │   ├── subjects/level1..4/<name>/   # assignment_de/en.txt, harness.c, type, candidate_file, [weight]
 │   │   ├── refs/<name>.c    # reference solutions
 │   │   └── tester/          # exam controller (exam.c) + test library (testlib.h)
 │   ├── python_basic/         # Python Basic exam — same layout,
@@ -291,8 +300,8 @@ Exam_tester/
   "forbidden functions" rules of some assignments (scanning source code for bans
   would be error-prone), but the references follow them.
 - Runtime messages of the exam controllers (RICHTIG/FALSCH, GESAMT, timer line)
-  are currently in German; the assignments themselves are available in German and
-  English (`EXAM_LANG`).
+  follow `EXAM_LANG` (default English); the assignments themselves are available in
+  German and English.
 - Each exam under `Data/` is fully self-contained (subjects, refs, tester,
   run_tests.sh, Makefile) — copy it anywhere and `./run_tests.sh` works.
 

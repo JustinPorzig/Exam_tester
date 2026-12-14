@@ -6,10 +6,10 @@ string by a given amount.
 Non-alphabetic characters should remain unchanged.
 The shift can be negative (shift left).
 
-Funktions-Signatur:
+Function signature:
 def whisper_cipher(text: str, shift: int) -> str:
 
-Beispiele:
+Examples:
   whisper_cipher("hello", 3)  ->  "khoor"
   whisper_cipher("Hello World!", 1)  ->  "Ifmmp Xpsme!"
   whisper_cipher("xyz", 3)  ->  "abc"

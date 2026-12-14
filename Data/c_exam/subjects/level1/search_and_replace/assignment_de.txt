@@ -3,16 +3,16 @@ Expected files   : search_and_replace.c
 Allowed functions: write, exit
 --------------------------------------------------------------------------------
 
-Write a program called search_and_replace that takes 3 arguments, the first
-arguments is a string in which to replace a letter (2nd argument) by
-another one (3rd argument).
+Schreibe ein Programm namens search_and_replace, das 3 Argumente entgegennimmt:
+Das erste Argument ist ein String, in dem ein Zeichen (2. Argument) durch ein
+anderes (3. Argument) ersetzt wird.
 
-If the number of arguments is not 3, just display a newline.
+Ist die Anzahl der Argumente nicht 3, gib einfach einen Newline aus.
 
-If the second argument is not contained in the first one (the string)
-then the program simply rewrites the string followed by a newline.
+Ist das zweite Argument nicht im ersten (dem String) enthalten, schreibt das
+Programm einfach den String, gefolgt von einem Newline.
 
-Examples:
+Beispiele:
 $>./search_and_replace "Papache est un sabre" "a" "o"
 Popoche est un sobre
 $>./search_and_replace "zaz" "art" "zul" | cat -e

@@ -3,12 +3,12 @@ Expected files   : ft_split.c
 Allowed functions: malloc
 --------------------------------------------------------------------------------
 
-Write a function that takes a string, splits it into words, and returns them as
-a NULL-terminated array of strings.
+Schreibe eine Funktion, die einen String entgegennimmt, ihn in Wörter aufteilt
+und sie als NULL-terminiertes Array aus Strings zurückgibt.
 
-A "word" is defined as a part of a string delimited either by spaces/tabs/new
-lines, or by the start/end of the string.
+Ein "Wort" ist als ein durch Leerzeichen/Tabs/Zeilenumbrüche oder den Anfang
+bzw. das Ende des Strings begrenzter Teil eines Strings definiert.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
 char    **ft_split(char *str);

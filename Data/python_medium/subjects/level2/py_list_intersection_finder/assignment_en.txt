@@ -11,10 +11,10 @@ The function should:
 - Handle empty input or empty lists gracefully
 - If any list is empty, the intersection is empty
 
-Funktions-Signatur:
+Function signature:
 def list_intersection_finder(lists: list[list[int]]) -> list[int]:
 
-Beispiele:
+Examples:
   list_intersection_finder([[1, 2, 3], [2, 3, 4], [2, 3, 5]])  ->  [2, 3]
   list_intersection_finder([[1, 2, 3, 4], [2, 4, 6, 8], [4, 8, 12]])  ->  [4]
   list_intersection_finder([[1, 1, 2, 3], [1, 2, 2, 3], [1, 2, 3, 3]])  ->  [1, 2, 3]

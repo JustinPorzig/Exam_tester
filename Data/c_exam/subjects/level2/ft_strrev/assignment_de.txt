@@ -3,10 +3,10 @@ Expected files   : ft_strrev.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write a function that reverses (in-place) a string.
+Schreibe eine Funktion, die einen String umkehrt (in-place).
 
-It must return its parameter.
+Sie muss ihren Parameter zurückgeben.
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
 char    *ft_strrev(char *str);

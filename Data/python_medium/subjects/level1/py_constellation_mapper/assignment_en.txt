@@ -11,10 +11,10 @@ The function should:
 - Ignore coordinates outside the grid boundaries
 - Handle duplicate coordinates (star appears only once)
 
-Funktions-Signatur:
+Function signature:
 def constellation_mapper(stars: list[tuple[int, int]], dim: int) -> list[str]:
 
-Beispiele:
+Examples:
   constellation_mapper([(0, 0), (1, 1), (2, 2)], 3)  ->  ['*..', '.*.', '..*']
   constellation_mapper([(1, 1), (0, 1), (2, 1), (1, 0), (1, 2)], 3)  ->  ['.*.', '***', '.*.']
   constellation_mapper([], 2)  ->  ['..', '..']

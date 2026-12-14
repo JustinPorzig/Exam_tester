@@ -10,10 +10,10 @@ The function must return True if arr2 is a rotation of arr1, and False otherwise
 If the arrays have different lengths, they cannot be rotations of each other.
 Two empty arrays are considered rotations of each other.
 
-Funktions-Signatur:
+Function signature:
 def array_rotation_detector(arr1: list, arr2: list) -> bool:
 
-Beispiele:
+Examples:
   array_rotation_detector([1, 2, 3, 4, 5], [4, 5, 1, 2, 3])  ->  True
   array_rotation_detector([1, 2, 3, 4, 5], [5, 1, 2, 3, 4])  ->  True
   array_rotation_detector([1, 2, 3], [3, 2, 1])  ->  False

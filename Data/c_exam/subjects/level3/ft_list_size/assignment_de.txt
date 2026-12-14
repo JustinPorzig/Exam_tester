@@ -3,15 +3,15 @@ Expected files   : ft_list_size.c, ft_list.h
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write a function that returns the number of elements in the linked list that's
-passed to it.
+Schreibe eine Funktion, die die Anzahl der Elemente der übergebenen verketteten
+Liste zurückgibt.
 
-It must be declared as follows:
+Sie muss wie folgt deklariert sein:
 
-int	ft_list_size(t_list *begin_list);
+intft_list_size(t_list *begin_list);
 
-You must use the following structure, and turn it in as a file called
-ft_list.h:
+Du musst die folgende Struktur verwenden und sie in einer Datei namens
+ft_list.h abgeben:
 
 typedef struct    s_list
 {

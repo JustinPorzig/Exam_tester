@@ -3,20 +3,20 @@ Expected files   : alpha_mirror.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program called alpha_mirror that takes a string and displays this string
-after replacing each alphabetical character by the opposite alphabetical
-character, followed by a newline.
+Schreibe ein Programm namens alpha_mirror, das einen String entgegennimmt und
+diesen String, gefolgt von einem Newline, ausgibt, nachdem jedes alphabetische
+Zeichen durch sein Gegenstück im Alphabet ersetzt wurde.
 
-'a' becomes 'z', 'Z' becomes 'A'
-'d' becomes 'w', 'M' becomes 'N'
+'a' wird 'z', 'Z' wird 'A'
+'d' wird 'w', 'M' wird 'N'
 
-and so on.
+und so weiter.
 
-Case is not changed.
+Die Groß-/Kleinschreibung bleibt unverändert.
 
-If the number of arguments is not 1, display only a newline.
+Ist die Anzahl der Argumente nicht 1, gib nur einen Newline aus.
 
-Examples:
+Beispiele:
 
 $>./alpha_mirror "abc"
 zyx

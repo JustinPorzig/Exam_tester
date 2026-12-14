@@ -3,14 +3,14 @@ Expected files   : ulstr.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string and reverses the case of all its letters.
-Other characters remain unchanged.
+Schreibe ein Programm, das einen String entgegennimmt und die Groß-/Kleinschreibung
+aller Zeichen umkehrt. Andere Zeichen bleiben unverändert.
 
-You must display the result followed by a '\n'.
+Du musst das Ergebnis ausgeben, gefolgt von einem '\n'.
 
-If the number of arguments is not 1, the program displays '\n'.
+Ist die Anzahl der Argumente nicht 1, gibt das Programm einen '\n' aus.
 
-Examples :
+Beispiele :
 
 $>./ulstr "L'eSPrit nE peUt plUs pRogResSer s'Il staGne et sI peRsIsTent VAnIte et auto-justification." | cat -e
 l'EspRIT Ne PEuT PLuS PrOGrESsER S'iL STAgNE ET Si PErSiStENT vaNiTE ET AUTO-JUSTIFICATION.$

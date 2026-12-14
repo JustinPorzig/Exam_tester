@@ -3,13 +3,13 @@ Expected files   : sort_int_tab.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write the following function:
+Schreibe die folgende Funktion:
 
 void sort_int_tab(int *tab, unsigned int size);
 
-It must sort (in-place) the 'tab' int array, that contains exactly 'size'
-members, in ascending order.
+Sie muss das 'tab'-Integer-Array, das genau 'size' Elemente enthält, in
+aufsteigender Reihenfolge sortieren (in-place).
 
-Doubles must be preserved.
+Duplikate müssen erhalten bleiben.
 
-Input is always coherent.
+Die Eingabe ist immer konsistent.

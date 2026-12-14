@@ -5,10 +5,10 @@ Write a function that determines if two strings are permutations of each other.
 Case sensitive. Whitespace and punctuation count as regular characters.
 Empty strings are permutations of each other.
 
-Funktions-Signatur:
+Function signature:
 def string_permutation_checker(s1: str, s2: str) -> bool:
 
-Beispiele:
+Examples:
   string_permutation_checker("abc", "bca")  ->  True
   string_permutation_checker("abc", "def")  ->  False
   string_permutation_checker("listen", "silent")  ->  True

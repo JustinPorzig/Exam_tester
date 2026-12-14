@@ -1,15 +1,15 @@
 ## Subject
 
 ```
-Assignment name	: ft_strspn
-Expected files	: ft_strspn.c
+Assignment name: ft_strspn
+Expected files: ft_strspn.c
 Allowed functions: None
 ---------------------------------------------------------------
 
-Reproduce exactly the behavior of the strspn function 
+Repliziere exakt das Verhalten der Funktion strspn
 (man strspn).
 
-The function should be prototyped as follows:
+Die Funktion sollte wie folgt prototypisiert sein:
 
-size_t	ft_strspn(const char *s, const char *accept);
+size_tft_strspn(const char *s, const char *accept);
 ```

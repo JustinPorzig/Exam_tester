@@ -3,17 +3,18 @@ Expected files   : ft_rrange.c
 Allowed functions: malloc
 --------------------------------------------------------------------------------
 
-Write the following function:
+Schreibe die folgende Funktion:
 
 int     *ft_rrange(int start, int end);
 
-It must allocate (with malloc()) an array of integers, fill it with consecutive
-values that begin at end and end at start (Including start and end !), then
-return a pointer to the first value of the array.
+Sie muss (mit malloc()) ein Array aus Integer-Zahlen allozieren, es mit
+aufeinanderfolgenden Werten füllen, die bei end beginnen und bei start aufhören
+(inklusive start und end!), und dann einen Pointer auf den ersten Wert des
+Arrays zurückgeben.
 
-Examples:
+Beispiele:
 
-- With (1, 3) you will return an array containing 3, 2 and 1
-- With (-1, 2) you will return an array containing 2, 1, 0 and -1.
-- With (0, 0) you will return an array containing 0.
-- With (0, -3) you will return an array containing -3, -2, -1 and 0.
+- Mit (1, 3) gibst du ein Array zurück, das 3, 2 und 1 enthält
+- Mit (-1, 2) gibst du ein Array zurück, das 2, 1, 0 und -1 enthält.
+- Mit (0, 0) gibst du ein Array zurück, das 0 enthält.
+- Mit (0, -3) gibst du ein Array zurück, das -3, -2, -1 und 0 enthält.

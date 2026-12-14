@@ -3,16 +3,17 @@ Expected files   : ft_list_remove_if.c
 Allowed functions: free
 --------------------------------------------------------------------------------
 
-Write a function called ft_list_remove_if that removes from the
-passed list any element the data of which is "equal" to the reference data.
+Schreibe eine Funktion namens ft_list_remove_if, die aus der übergebenen
+Liste alle Elemente entfernt, deren Daten gleich den Bezugsdaten sind.
 
-It will be declared as follows :
+Sie wird wie folgt deklariert sein:
 
 void ft_list_remove_if(t_list **begin_list, void *data_ref, int (*cmp)());
 
-cmp takes two void* and returns 0 when both parameters are equal.
+cmp nimmt zwei void* entgegen und gibt 0 zurück, wenn beide Parameter gleich
+sind.
 
-You have to use the ft_list.h file, which will contain:
+Du musst die Datei ft_list.h verwenden, die folgendermaßen aussieht:
 
 $>cat ft_list.h
 typedef struct      s_list

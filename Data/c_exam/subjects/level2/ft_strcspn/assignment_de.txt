@@ -1,11 +1,11 @@
-Assignment name	: ft_strcspn
-Expected files	: ft_strcspn.c
+Assignment name: ft_strcspn
+Expected files: ft_strcspn.c
 Allowed functions: None
 ---------------------------------------------------------------
 
-Reproduce exactly the behavior of the function strcspn
+Repliziere exakt das Verhalten der Funktion strcspn
 (man strcspn).
 
-The function should be prototyped as follows:
+Die Funktion sollte wie folgt prototypisiert sein:
 
-size_t	ft_strcspn(const char *s, const char *reject);
+size_tft_strcspn(const char *s, const char *reject);

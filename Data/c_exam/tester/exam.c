@@ -18,6 +18,10 @@
  *          setzt <repo>/WORK/<exam>, Fallback ohne Env: <root>/state/work)
  *          EXAM_GRADE_TIMEOUT=<sec> (Timeout je Bewertungslauf, Default 120)
  * ========================================================================= */
+/* clock_gettime/CLOCK_MONOTONIC auch unter strikt -std=c99 verfügbar machen */
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

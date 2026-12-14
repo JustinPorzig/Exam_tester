@@ -3,12 +3,12 @@ Expected files   : rev_print.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string, and displays the string in reverse
-followed by a newline.
+Schreibe ein Programm, das einen String entgegennimmt und den String in
+umgekehrter Reihenfolge, gefolgt von einem Newline, ausgibt.
 
-If the number of parameters is not 1, the program displays a newline.
+Ist die Anzahl der Parameter nicht 1, gibt das Programm einen Newline aus.
 
-Examples:
+Beispiele:
 
 $> ./rev_print "zaz" | cat -e
 zaz$

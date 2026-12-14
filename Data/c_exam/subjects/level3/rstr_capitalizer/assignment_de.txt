@@ -3,18 +3,20 @@ Expected files   : rstr_capitalizer.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes one or more strings and, for each argument, puts
-the last character that is a letter of each word in uppercase and the rest
-in lowercase, then displays the result followed by a \n.
+Schreibe ein Programm, das einen oder mehrere Strings entgegennimmt und für
+jedes Argument das letzte Zeichen, das ein Buchstabe eines Wortes ist, in
+Großbuchstaben setzt, den Rest in Kleinbuchstaben umwandelt und das Ergebnis,
+gefolgt von einem \n, ausgibt.
 
-A word is a section of string delimited by spaces/tabs or the start/end of the
-string. If a word has a single letter, it must be capitalized.
+Ein Wort ist ein Abschnitt des Strings, der durch Leerzeichen/Tabs oder den
+Anfang bzw. das Ende des Strings begrenzt wird. Wenn ein Wort nur aus einem
+Buchstaben besteht, muss er groß geschrieben werden.
 
-A letter is a character in the set [a-zA-Z]
+Ein Buchstabe ist ein Zeichen aus der Menge [a-zA-Z]
 
-If there are no parameters, display \n.
+Wenn es keine Parameter gibt, gib einen \n aus.
 
-Examples:
+Beispiele:
 
 $> ./rstr_capitalizer | cat -e
 $

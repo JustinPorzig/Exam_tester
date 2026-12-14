@@ -3,8 +3,8 @@ Expected files   : ft_strcmp.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Reproduce the behavior of the function strcmp (man strcmp).
+Repliziere das Verhalten der Funktion strcmp (man strcmp).
 
-Your function must be declared as follows:
+Deine Funktion muss wie folgt deklariert sein:
 
 int    ft_strcmp(char *s1, char *s2);

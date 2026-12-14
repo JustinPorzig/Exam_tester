@@ -8,10 +8,10 @@ in the correct order.
 
 Allowed brackets: (), [], {}
 
-Funktions-Signatur:
+Function signature:
 def bracket_validator(s: str) -> bool:
 
-Beispiele:
+Examples:
   bracket_validator("()")  ->  True
   bracket_validator("()[]{}")  ->  True
   bracket_validator("(]")  ->  False

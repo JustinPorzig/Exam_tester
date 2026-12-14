@@ -3,16 +3,17 @@ Expected files   : rot_13.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes a string and displays it, replacing each of its
-letters by the letter 13 spaces ahead in alphabetical order.
+Schreibe ein Programm, das einen String entgegennimmt und ihn ausgibt, wobei
+jedes Zeichen durch das Zeichen ersetzt wird, das im Alphabet 13 Positionen
+weiter liegt.
 
-'z' becomes 'm' and 'Z' becomes 'M'. Case remains unaffected.
+'z' wird 'm' und 'Z' wird 'M'. Die Groß-/Kleinschreibung bleibt unberührt.
 
-The output will be followed by a newline.
+Die Ausgabe wird von einem Newline gefolgt.
 
-If the number of arguments is not 1, the program displays a newline.
+Ist die Anzahl der Argumente nicht 1, gibt das Programm einen Newline aus.
 
-Example:
+Beispiel:
 
 $>./rot_13 "abc"
 nop

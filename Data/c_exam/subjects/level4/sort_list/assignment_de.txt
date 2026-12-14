@@ -3,30 +3,30 @@ Expected files   : sort_list.c
 Allowed functions:
 --------------------------------------------------------------------------------
 
-Write the following functions:
+Schreibe die folgende Funktion:
 
-t_list	*sort_list(t_list* lst, int (*cmp)(int, int));
+t_list*sort_list(t_list* lst, int (*cmp)(int, int));
 
-This function must sort the list given as a parameter, using the function
-pointer cmp to select the order to apply, and returns a pointer to the
-first element of the sorted list.
+Diese Funktion muss die als Parameter gegebene Liste sortieren, wobei der
+Funktionspointer cmp die anzuwendende Reihenfolge auswählt, und gibt einen
+Pointer auf das erste Element der sortierten Liste zurück.
 
-Duplications must remain.
+Duplikate müssen erhalten bleiben.
 
-Inputs will always be consistent.
+Die Eingaben sind immer konsistent.
 
-You must use the type t_list described in the file list.h
-that is provided to you. You must include that file
-(#include "list.h"), but you must not turn it in. We will use our own
-to compile your assignment.
+Du musst den Typ t_list verwenden, der in der Datei list.h beschrieben ist,
+die dir bereitgestellt wird. Du musst diese Datei einbinden
+(#include "list.h"), aber du darfst sie nicht abgeben. Wir verwenden unsere
+eigene Version, um deine Abgabe zu kompilieren.
 
-Functions passed as cmp will always return a value different from
-0 if a and b are in the right order, 0 otherwise.
+Als cmp übergebene Funktionen geben immer einen Wert ungleich 0 zurück, wenn
+a und b in der richtigen Reihenfolge sind, andernfalls 0.
 
-For example, the following function used as cmp will sort the list
-in ascending order:
+Zum Beispiel sortiert die folgende Funktion, verwendet als cmp, die Liste in
+aufsteigender Reihenfolge:
 
 int ascending(int a, int b)
 {
-	return (a <= b);
+levelreturn (a <= b);
 }

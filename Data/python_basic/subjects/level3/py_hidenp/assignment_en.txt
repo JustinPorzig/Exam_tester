@@ -6,10 +6,10 @@ of 'big'. A subsequence means all characters of 'small' appear in 'big'
 in the same order, but not necessarily consecutively.
 Function is case-sensitive.
 
-Funktions-Signatur:
+Function signature:
 def hidenp(small: str, big: str) -> bool:
 
-Beispiele:
+Examples:
   hidenp("abc", "a1b2c3")  ->  True
   hidenp("ace", "abcde")  ->  True
   hidenp("aec", "abcde")  ->  False

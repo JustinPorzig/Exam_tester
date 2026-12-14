@@ -3,18 +3,18 @@ Expected files   : str_capitalizer.c
 Allowed functions: write
 --------------------------------------------------------------------------------
 
-Write a program that takes one or several strings and, for each argument,
-capitalizes the first character of each word (If it's a letter, obviously),
-puts the rest in lowercase, and displays the result on the standard output,
-followed by a \n.
+Schreibe ein Programm, das einen oder mehrere Strings entgegennimmt und für
+jedes Argument das erste Zeichen jedes Wortes (natürlich nur, wenn es ein
+Buchstabe ist) groß schreibt, den Rest in Kleinbuchstaben setzt und das
+Ergebnis auf dem Standard-Output, gefolgt von einem \n, ausgibt.
 
-A "word" is defined as a part of a string delimited either by spaces/tabs, or
-by the start/end of the string. If a word only has one letter, it must be
-capitalized.
+Ein "Wort" ist als ein durch Leerzeichen/Tabs oder den Anfang bzw. das Ende
+des Strings begrenzter Teil eines Strings definiert. Wenn ein Wort nur einen
+Buchstaben hat, muss er groß geschrieben werden.
 
-If there are no arguments, the progam must display \n.
+Wenn es keine Argumente gibt, muss das Programm einen \n ausgeben.
 
-Example:
+Beispiel:
 
 $> ./str_capitalizer | cat -e
 $
