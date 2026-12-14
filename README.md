@@ -13,20 +13,62 @@
 
 </div>
 
-> **Every sub-project is fully standalone** — copy `c_exam/` (or either Python exam)
-> somewhere else and it keeps working on its own. The suite is modeled after the exam
-> ranks of [42exam.net](https://42exam.net): the C pool, the Python Basic pool and
-> the Python Medium pool.
+> **Every exam is fully standalone** — copy `Data/<exam>/` somewhere else and it
+> keeps working on its own. The suite is modeled after the exam ranks of
+> [42exam.net](https://42exam.net): the C pool, the Python Basic pool and the
+> Python Medium pool.
 
 ## 📚 What's inside
 
-| Folder | Exam | Levels | Score split | Subjects |
+| Exam | Levels | Score split | Subjects | Start |
 |---|---|---|---|---|
-| `c_exam/` | **C Exam** | 4 | 4 × 25 = **100** | **41** |
-| `python_basic/` | **Python Basic Exam** | 6 | 4 × 17 + 2 × 16 = **100** | **14** |
-| `python_medium/` | **Python Medium Exam** | 4 | 4 × 25 = **100** | **7** |
+| **C Exam** (`Data/c_exam/`) | 4 | 4 × 25 = **100** | **41** | `./start.sh 1` |
+| **Python Basic Exam** (`Data/python_basic/`) | 6 | 4 × 17 + 2 × 16 = **100** | **14** | `./start.sh 2` |
+| **Python Medium Exam** (`Data/python_medium/`) | 4 | 4 × 25 = **100** | **7** | `./start.sh 3` |
 
-Each sub-project ships with its own `README.md` (full subject list + project-specific details).
+One entry point for everything: [`start.sh`](start.sh) — menu, direct start, verify.
+The per-exam `Makefile`s inside `Data/<exam>/` and the root `Makefile` are just
+conveniences (`make c` / `make pybasic` / `make pymedium` / `make verify` / `make clean`).
+
+## 🧩 Subject pools
+
+<details>
+<summary>⚙️ C Exam — 41 subjects (4 levels)</summary>
+
+| Level | Subjects |
+|-------|----------|
+| 1 | first_word, fizzbuzz, ft_putstr, ft_strcpy, ft_strlen, ft_swap, repeat_alpha, rev_print, rot_13, rotone, search_and_replace, ulstr |
+| 2 | alpha_mirror, camel_to_snake, do_op, ft_atoi, ft_strcmp, ft_strcspn, ft_strdup, ft_strpbrk, ft_strrev, ft_strspn, inter, last_word, snake_to_camel, union, wdmatch |
+| 3 | epur_str, expand_str, ft_list_size, ft_range, ft_rrange, rstr_capitalizer, str_capitalizer |
+| 4 | flood_fill, ft_itoa, ft_list_foreach, ft_list_remove_if, ft_split, sort_int_tab, sort_list |
+
+</details>
+
+<details>
+<summary>🐍 Python Basic — 14 subjects (6 levels)</summary>
+
+| Level | Subjects |
+|-------|----------|
+| 1 | py_bracket_validator, py_cryptic_sorter |
+| 2 | py_echo_validator, py_mirror_matrix |
+| 3 | py_hidenp, py_inter, py_number_base_converter, py_pattern_tracker |
+| 4 | py_anagram, py_shadow_merge, py_string_permutation_checker |
+| 5 | py_string_sculptor, py_twist_sequence |
+| 6 | py_whisper_cipher |
+
+</details>
+
+<details>
+<summary>🐍 Python Medium — 7 subjects (4 levels)</summary>
+
+| Level | Subjects |
+|-------|----------|
+| 1 | py_array_rotation_detector, py_constellation_mapper |
+| 2 | py_list_intersection_finder, py_merge_sorted_lists |
+| 3 | py_palindrome_partitioner, py_package_dependency_resolver |
+| 4 | py_sliding_window_maximum |
+
+</details>
 
 ## ✨ Features
 
@@ -37,7 +79,7 @@ Each sub-project ships with its own `README.md` (full subject list + project-spe
 - 🌍 **DE / EN assignments + UI texts** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
-- 📁 **Fixed write folder** — `<exam>/WORK` is a symlink to the current level's workspace, re-pointed per level
+- 📁 **Central candidate folder** — all candidate code lives in `<repo>/WORK/<exam>/` (created at runtime, one folder per exam)
 - 📝 **Edit in a second terminal or VS Code** — the exam prints the exact file path and command per level
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
 - ✅ **Built-in self-check** — `./start.sh verify` runs all 62 reference test suites
@@ -85,13 +127,16 @@ Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify 
 
 ## 🖊 Wo schreibe ich? / Where do I write?
 
-Each exam provides a **fixed write folder**: `<exam>/WORK` is a symlink to the
-current level's workspace (`state/work/levelN/<subject>`) and is re-pointed with
-every level — so there is always exactly one obvious place to write:
+Candidate code is stored **centrally at the repo root**: `WORK/<exam>/` — one
+folder per exam; the level sub-folders (`levelN/<subject>`) appear as you
+advance. There is exactly one obvious place to write:
 
 ```bash
-cd c_exam/WORK        # ← same path for every level (Level 1, 2, 3, …)
+cd WORK/c_exam         # ← fixed folder; level sub-folders per level
 ```
+
+> Store the code elsewhere? Export `EXAM_WORK_ROOT=<dir>` before starting —
+> `start.sh` honours it (default: `<repo>/WORK/<exam>`).
 
 - **Where to edit:** in a second terminal (vim/nano/…) or VS Code — the exam
   prints the exact path and command per level:
@@ -135,8 +180,8 @@ EXAM_LANG=en ./start.sh 1      # start the C exam directly, in English
 export EXAM_LANG=en && ./start.sh
 ```
 
-`start.sh` passes `EXAM_LANG` through to all three exams, and each sub-project
-accepts it directly as well (e.g. `EXAM_LANG=en c_exam/start_exam.sh`).
+`start.sh` passes `EXAM_LANG` through to all three exams — the controllers read
+it directly (e.g. `EXAM_LANG=en ./start.sh 1` for the C exam in English).
 Note: the language choice also switches all **UI texts** — start-menu, exam
 banner/rules, grading lines (CORRECT/WRONG, TOTAL), the time-left display and
 the final summary follow `EXAM_LANG` (e.g. `EXAM_LANG=en ./start.sh 1` starts
@@ -155,7 +200,7 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
    **Switching the assignment language** above (default `de`; every subject ships
    both versions).
 3. **Write** your solution in the workspace path the exam prints for you
-   (`state/work/levelN/<subject>/…`). The expected file name(s) are listed in the
+   (`WORK/<exam>/levelN/<subject>/…`). The expected file name(s) are listed in the
    assignment (`candidate_file` manifest).
 4. **Press ENTER** to submit your answer. The exam grades it immediately:
    **RICHTIG** (correct) → next level; **FALSCH** (wrong) → you may try again —
@@ -172,8 +217,8 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
   it never ends automatically after a single submission (not even on the last level).
 - 3-hour overall timer across all levels (`EXAM_TIME=<seconds>` to change), `q` = quit.
 - All-or-nothing grading per question; every finished run saves a result file.
-- A new exam run automatically clears the previous state (`state/work/`,
-  `state/exam.state`, `state/result_*.txt`) — every attempt starts empty.
+- A new exam run automatically clears the previous attempt (the exam's folder
+  under `WORK/`, `state/exam.state`, `state/result_*.txt`) — starts empty.
 - `EXAM_FORCE_LEVELn=<subject>` forces a specific subject (only accepted if it
   exists) — useful for practicing or debugging a single exercise.
 
@@ -187,7 +232,7 @@ VS Code (by design: realistic exam conditions).
 
 ## 🔧 Environment variables
 
-All variables are passed through by `start.sh` and work in every sub-project:
+All variables are passed through by `start.sh` and work in every exam:
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -195,6 +240,7 @@ All variables are passed through by `start.sh` and work in every sub-project:
 | `EXAM_TIME` | `10800` | overall timer in seconds (3 h) |
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
 | `EXAM_FORCE_LEVEL1..6` | – | force a specific subject directory (only if it exists) |
+| `EXAM_WORK_ROOT` | `<repo>/WORK/<exam>` | candidate-code storage — set per exam by `start.sh`; export to override |
 
 ## ✅ Verify your environment
 
@@ -205,7 +251,8 @@ All variables are passed through by `start.sh` and work in every sub-project:
 This runs the test suite of all three exams against the reference solutions in
 `refs/`. Expected result: C → `PASS=41 FAIL=0 SKIP=0`, Python Basic →
 `PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`.
-Per project you can also run `make verify` (or `./run_tests.sh`) directly.
+Per exam you can also run `make verify` (or `./run_tests.sh`) directly from
+inside `Data/<exam>/`.
 
 ## 📁 Project layout
 
@@ -214,18 +261,25 @@ Per project you can also run `make verify` (or `./run_tests.sh`) directly.
 
 ```text
 Exam_tester/
-├── start.sh                  # selection launcher (menu or direct args)
-├── README.md
-├── c_exam/            # C exam — see its README.md
-│   ├── start_exam.sh         # exam entry point
-│   ├── Makefile              # make exam / verify / clean
-│   ├── run_tests.sh
-│   ├── subjects/level1..4/<name>/   # assignment_de/en.txt, harness.c, type, candidate_file
-│   ├── refs/<name>.c         # reference solutions
-│   └── tester/               # exam controller (exam.c) + test library (testlib.h)
-├── python_basic/      # Python Basic exam — same layout,
-│                             # harness.py / exam.py / testlib.py instead
-└── python_medium/     # Python Medium exam — same layout
+├── start.sh                  # THE entry point (menu or direct args)
+├── Makefile                  # convenience: make c / pybasic / pymedium / verify / clean
+├── README.md                 # this file — the only README
+├── LICENSE                   # MIT
+├── .gitignore
+├── Data/
+│   ├── c_exam/              # C exam (4 levels, 41 subjects)
+│   │   ├── Makefile         # make exam / verify / clean
+│   │   ├── run_tests.sh
+│   │   ├── subjects/level1..4/<name>/   # assignment_de/en.txt, harness.c, type, candidate_file
+│   │   ├── refs/<name>.c    # reference solutions
+│   │   └── tester/          # exam controller (exam.c) + test library (testlib.h)
+│   ├── python_basic/         # Python Basic exam — same layout,
+│   └── python_medium/        # Python Medium exam — same layout
+│                             # (harness.py / exam.py / testlib.py instead)
+└── WORK/                     # candidate code per exam (created at runtime, git-ignored)
+    ├── c_exam/levelN/<subject>/
+    ├── python_basic/levelN/<subject>/
+    └── python_medium/levelN/<subject>/
 ```
 
 </details>
@@ -239,8 +293,12 @@ Exam_tester/
 - Runtime messages of the exam controllers (RICHTIG/FALSCH, GESAMT, timer line)
   are currently in German; the assignments themselves are available in German and
   English (`EXAM_LANG`).
-- Each sub-project is fully self-contained and has its own `README.md` with the
-  list of its subjects and project-specific details.
+- Each exam under `Data/` is fully self-contained (subjects, refs, tester,
+  run_tests.sh, Makefile) — copy it anywhere and `./run_tests.sh` works.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ---
 

@@ -27,22 +27,22 @@ help:
 	@echo "Oder interaktiv: ./start.sh   (Menü; ./start.sh --list für Pools)"
 
 c:
-	@cd "$(HERE)/c_exam" && ./start_exam.sh
+	@cd "$(HERE)" && ./start.sh 1
 
 pybasic:
-	@cd "$(HERE)/python_basic" && ./start_exam.sh
+	@cd "$(HERE)" && ./start.sh 2
 
 pymedium:
-	@cd "$(HERE)/python_medium" && ./start_exam.sh
+	@cd "$(HERE)" && ./start.sh 3
 
 verify:
-	@for d in c_exam python_basic python_medium; do \
+	@for d in Data/c_exam Data/python_basic Data/python_medium; do \
 		echo ""; \
 		echo "=== Test-Suite: $$d"; \
 		(cd "$(HERE)/$$d" && ./run_tests.sh) | tail -1; \
 	done
 
 clean:
-	@rm -rf "$(HERE)/c_exam/state" "$(HERE)/python_basic/state" "$(HERE)/python_medium/state" "$(HERE)/c_exam/tester/exam"
+	@rm -rf "$(HERE)/Data/c_exam/state" "$(HERE)/Data/python_basic/state" "$(HERE)/Data/python_medium/state" "$(HERE)/Data/c_exam/tester/exam"
 	@find "$(HERE)" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 	@echo "Prüfungsstände gelöscht (state/, Tester-Binary, __pycache__)."

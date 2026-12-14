@@ -1,4 +1,4 @@
-# Makefile für die Exam-Controller-Binary (wird auch von start_exam.sh genutzt)
+# Makefile für die Exam-Controller-Binary (wird auch von start.sh genutzt)
 CC      ?= gcc
 CFLAGS  ?= -Wall -Wextra -Werror -O2
 

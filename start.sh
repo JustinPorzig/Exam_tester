@@ -7,13 +7,18 @@
 #   ./start.sh verify    → Test-Suiten aller Exame fahren (make verify)
 #   ./start.sh --list    → alle Subject-Pools pro Level anzeigen
 #
+# Prüfungs-Daten liegen unter Data/<exam>/; Kandidaten-Code zentral unter
+# <repo>/WORK/<exam>/ (Override: EXAM_WORK_ROOT=<dir>).
+#
 # Persistente Einstellungen (optional): ~/.config/exam-tester/config
 #   (Shell-Style KEY=VALUE, z. B. EXAM_LANG=en, EXAM_TIME=10800,
 #    EXAM_CLEAR_SCREEN=0). Env-Variablen gewinnen immer gegen die Datei.
 #
 # Env-Variablen der Einzel-Prüfungen werden durchgereicht:
 #   EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
-#   EXAM_FORCE_LEVELn=<subject-name> (nur wenn das Subject existiert)
+#   EXAM_FORCE_LEVELn=<subject-name> (nur wenn das Subject existiert),
+#   EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Default pro Exam:
+#   <repo>/WORK/<exam> – wird von start.sh gesetzt)
 # Aufgabensprache: Beim Start wird interaktiv nach DE/EN gefragt.
 #   Ist EXAM_LANG bereits gesetzt (z. B. `EXAM_LANG=en ./start.sh`),
 #   entfällt die Frage; ohne echtes Terminal gilt der Standard Deutsch.
@@ -21,9 +26,9 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-C_DIR="$HERE/c_exam"
-PYB_DIR="$HERE/python_basic"
-PYM_DIR="$HERE/python_medium"
+C_DIR="$HERE/Data/c_exam"
+PYB_DIR="$HERE/Data/python_basic"
+PYM_DIR="$HERE/Data/python_medium"
 
 # ---- Persistente Einstellungen (optional) ----------------------------------
 # ~/.config/exam-tester/config im Shell-Style KEY=VALUE. Übernommen wird nur,
@@ -45,7 +50,7 @@ fi
 # Interaktive Auswahl beim Start. Ist EXAM_LANG bereits in der Umgebung gesetzt,
 # wird die Frage übersprungen (z. B. für Skripte: EXAM_LANG=en ./start.sh).
 # Ohne echtes Terminal (Pipe/Umleitung) gilt einfach der Standard Deutsch.
-if [ -z "${EXAM_LANG:-}" ]; then
+if [ -z "${EXAM_LANG:-}" ] && [ "${1:-}" != "verify" ]; then
     if [ -t 0 ]; then
         printf '  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: D): '
         IFS= read -r lang_choice || lang_choice=""
@@ -58,7 +63,7 @@ if [ -z "${EXAM_LANG:-}" ]; then
     fi
 fi
 # Auf exakt en|de normalisieren (case-insensitive; e* → en) – so bekommen Menü
-# und alle Kindprozesse (start_exam.sh, Prüfungs-Controller, Harnesses) einen
+# und alle Kindprozesse (Prüfungs-Controller, Harnesses) einen
 # sauberen Wert.
 _ll=$(printf '%s' "${EXAM_LANG:-de}" | tr '[:upper:]' '[:lower:]')
 case "$_ll" in
@@ -109,8 +114,34 @@ menu() {
     printf "${l_choice}"
 }
 
-start_exam() {  # $1 = Prüfungs-Verzeichnis
-    cd "$1" && ./start_exam.sh
+start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
+    local dir="$1" name lang_ll T_GCC T_PY
+    name="$(basename "$dir")"
+    # Zentrale Ablage für den Kandidaten-Code: <repo>/WORK/<exam>.
+    # Überschreibbar via Env (z. B. EXAM_WORK_ROOT=/pfad ./start.sh 1).
+    export EXAM_WORK_ROOT="${EXAM_WORK_ROOT:-$HERE/WORK/$name}"
+    # Tool-Fehlermeldung in der gewählten Sprache
+    lang_ll=$(printf '%s' "${EXAM_LANG:-de}" | tr '[:upper:]' '[:lower:]')
+    case "$lang_ll" in
+        e*) T_GCC="Error: gcc is not installed."
+            T_PY="Error: python3 is not installed." ;;
+        *)  T_GCC="Fehler: gcc ist nicht installiert."
+            T_PY="Fehler: python3 ist nicht installiert." ;;
+    esac
+    cd "$dir" || return 1
+    mkdir -p state
+    case "$name" in
+        c_exam)
+            command -v gcc >/dev/null 2>&1 || { echo "$T_GCC" >&2; return 1; }
+            gcc -Wall -Wextra -Werror -O2 -o tester/exam tester/exam.c || return 1
+            ./tester/exam "$PWD"
+            ;;
+        python_basic|python_medium)
+            command -v python3 >/dev/null 2>&1 || { echo "$T_PY" >&2; return 1; }
+            python3 tester/exam.py "$PWD"
+            ;;
+        *) echo "Unbekannte Prüfung: $name" >&2; return 1 ;;
+    esac
 }
 
 verify_all() {

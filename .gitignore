@@ -1,5 +1,5 @@
 state/
 __pycache__/
 *.pyc
-c_exam/tester/exam
-WORK
+Data/c_exam/tester/exam
+/WORK/

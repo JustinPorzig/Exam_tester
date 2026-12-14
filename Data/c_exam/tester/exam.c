@@ -9,11 +9,13 @@
  *   5. 25 Punkte pro Frage, 100 Punkte gesamt
  *   6. keine Teillösungen: Harness Exit 0 => 25 Punkte, sonst 0
  *
- * Aufruf:  exam <root-dir>   (macht start_exam.sh automatisch)
+ * Aufruf:  exam <root-dir>   (macht start.sh automatisch)
  * Env:     EXAM_LANG=de|en, EXAM_TIME=<sek>, EXAM_CFLAGS="<flags>",
  *          EXAM_FORCE_LEVEL1..4=<subject-name> (zum Üben/Debuggen),
  *          EXAM_CLEAR_SCREEN=0 (Screen-Clear pro Level abschalten),
- *          NO_COLOR (Farben aus)
+ *          NO_COLOR (Farben aus),
+ *          EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; start.sh
+ *          setzt <repo>/WORK/<exam>, Fallback ohne Env: <root>/state/work)
  * ========================================================================= */
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +30,7 @@
 #include <errno.h>
 
 /* Hinweis zu den Kompilierungs-Flags (-Wall -Wextra -Werror, siehe
- * start_exam.sh / tester/Makefile / run_tests.sh):
+ * start.sh / tester/Makefile / run_tests.sh):
  * -Wformat-truncation wird hier bewusst singleWarning-relaxt, weil der
  * Controller Dateisystempfade mit festen snprintf-Puffern zusammensetzt
  * (Quell- und Ziel-Puffer gleicher Größe) – GCCs Truncations-Analyse
@@ -42,6 +44,8 @@
 #define NUM_LEVELS           4
 
 static const char *g_root = NULL;
+/* Ablage für den Kandidaten-Code (EXAM_WORK_ROOT) – wird in main() gesetzt. */
+static const char *g_work_root = NULL;
 static long g_limit = DEFAULT_TIME_LIMIT;
 static int g_score = 0;
 static int g_levels_done = 0;
@@ -232,10 +236,16 @@ static void rm_rf(const char *path)
 }
 
 /* Löscher alten Prüfungsversuchs beim Start eines NEUEN Durchgangs:
- * state/work/, state/exam.state und state/result_*.txt verschwinden. */
+ * die zentrale Ablage g_work_root (Kandidaten-Code), der Legacy-Pfad
+ * <state_dir>/work sowie state/exam.state und state/result_*.txt. */
 static void wipe_old_attempt(const char *state_dir)
 {
     char path[4096];
+    if (g_work_root != NULL && g_work_root[0] != '\0')
+    {
+        snprintf(path, sizeof(path), "%s", g_work_root);
+        rm_rf(path);
+    }
     snprintf(path, sizeof(path), "%s/work", state_dir);
     rm_rf(path);
     snprintf(path, sizeof(path), "%s/exam.state", state_dir);
@@ -262,13 +272,15 @@ static void wipe_old_attempt(const char *state_dir)
         }
         closedir(d);
     }
-    printf(TR("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
+    printf(TR("Alter Prüfungsstand gelöscht (neuer Durchgang): %s, "
               "state/exam.state, %d Result-Datei(en).\n",
-              "Old exam state wiped (new attempt): state/work, "
-              "state/exam.state, %d result file(s).\n"), nres);
+              "Old exam state wiped (new attempt): %s, "
+              "state/exam.state, %d result file(s).\n"),
+           (g_work_root != NULL && g_work_root[0] != '\0') ? g_work_root : "-",
+           nres);
 }
 
-/* ---- UX-Helfer: fester Schreibordner, Editor, Farbe, Abbruch ---------------- */
+/* ---- UX-Helfer: fester Schreibordner, Farbe, Abbruch ------------------------ */
 
 /* Farb-Helfer für die Bewertungszeile: grün/rot nur bei echtem TTY
  * und wenn NO_COLOR nicht gesetzt ist. */
@@ -290,17 +302,6 @@ static void clear_screen(void)
         printf("\033[2J\033[H");
         fflush(stdout);
     }
-}
-
-/* Legt/aktualisiert den festen Schreibordner-Symlink <root>/WORK → ws.
- * Wird pro Level umgehängt. Schlägt das Fehlen fehl, bleibt nur der
- * angezeigte ws-Pfad – kein Abbruch. */
-static void update_work_symlink(const char *ws)
-{
-    char link[4096];
-    snprintf(link, sizeof(link), "%s/WORK", g_root);
-    unlink(link);
-    (void)symlink(ws, link);
 }
 
 /* Erste konkrete Datei aus dem candidate_file-Manifest des Subjects;
@@ -438,6 +439,19 @@ int main(int argc, char **argv)
         return 2;
     }
     g_root = argv[1];
+    /* Ablage für Kandidaten-Code: EXAM_WORK_ROOT (von start.sh auf
+     * <repo>/WORK/<exam> gesetzt); Fallback ohne Env: <root>/state/work. */
+    {
+        const char *wr = getenv("EXAM_WORK_ROOT");
+        if (wr != NULL && wr[0] != '\0')
+            g_work_root = wr;
+        else
+        {
+            static char fb[4096];
+            snprintf(fb, sizeof(fb), "%s/state/work", g_root);
+            g_work_root = fb;
+        }
+    }
     g_start_wall = time(NULL);
     g_start_mono = mono_now();
 
@@ -561,22 +575,21 @@ int main(int argc, char **argv)
         print_assignment(lang, ex_dir);
 
         char ws[4096];
-        snprintf(ws, sizeof(ws), "%s/state/work/level%d/%s", g_root, level, chosen);
+        snprintf(ws, sizeof(ws), "%s/level%d/%s", g_work_root, level, chosen);
         mkdir_p(ws);
         ensure_candidate_files(ws, cand_file);
-        update_work_symlink(ws);
 
         char target[4096];
         first_candidate_path(cand_file, ws, target, sizeof(target));
 
         printf("\n------------------------------------------------------------\n");
-        printf(TR("  📁 Schreibordner (fest) : %s/WORK\n",
-                  "  📁 Your folder (fixed)  : %s/WORK\n"), g_root);
+        printf(TR("  📁 Schreibordner (fest) : %s\n",
+                  "  📁 Your folder (fixed)  : %s\n"), g_work_root);
         printf(TR("      aktuell: %s  (Level %d/%d: %s)\n",
                   "      current: %s  (Level %d/%d: %s)\n"),
                ws, level, NUM_LEVELS, chosen);
-        printf(TR("      cd \"%s/WORK\"   (wird pro Level umgehängt)\n",
-                  "      cd \"%s/WORK\"   (re-points per level)\n"), g_root);
+        printf(TR("      cd \"%s\"   (pro Level Unterordner levelN/…)\n",
+                  "      cd \"%s\"   (level subfolder levelN/… per level)\n"), g_work_root);
         printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
         printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
         printf("------------------------------------------------------------\n");

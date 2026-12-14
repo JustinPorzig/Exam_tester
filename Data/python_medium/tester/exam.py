@@ -11,13 +11,17 @@ Spiegelt tester/exam.c der C-Prüfungsumgebung:
   - state/result_<stamp>.txt
 
 Ablauf pro Level: Aufgabe wird angezeigt, der Kandidat schreibt Code in
-state/work/<level>/<subject>/, ENTER bewertet – bei FALSCH unbegrenzt erneut
-versuchen (erst bei RICHTIG Weitergang), 'q' bricht ab.
+seinem Workspace <WORK_ROOT>/<level>/<subject>/, ENTER bewertet – bei FALSCH
+unbegrenzt erneut versuchen (erst bei RICHTIG Weitergang), 'q' bricht ab.
+
+WORK_ROOT (Ablage für Kandidaten-Code) kommt aus EXAM_WORK_ROOT – start.sh
+setzt <repo>/WORK/<exam>; Fallback ohne Env: <root>/state/work.
 
 Env: EXAM_LANG=de|en, EXAM_TIME=<sek> (Default 10800),
      EXAM_FORCE_LEVEL1..N=<subject-name> (Üben/Debuggen; nur wenn vorhanden),
      EXAM_CLEAR_SCREEN=0 (aus),
-     NO_COLOR (Farben aus).
+     NO_COLOR (Farben aus),
+     EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Override).
 """
 import glob
 import os
@@ -38,6 +42,7 @@ def level_points(num_levels):
 DEFAULT_TIME = 10800
 
 g_root = ""
+g_work_root = ""  # Ablage für Kandidaten-Code (EXAM_WORK_ROOT) – in main() gesetzt
 g_limit = DEFAULT_TIME
 g_start = 0
 g_score = 0
@@ -133,21 +138,6 @@ def primary_candidate(ex_dir, chosen):
     return chosen + ".py"
 
 
-def update_work_symlink(ws):
-    """Legt/aktualisiert den festen Schreibordner-Symlink <root>/WORK → ws.
-
-    Wird pro Level umgehängt; schlägt das Fehlen fehl, bleibt nur der
-    angezeigte ws-Pfad – kein Abbruch.
-    """
-    link = os.path.join(g_root, "WORK")
-    try:
-        if os.path.lexists(link):
-            os.remove(link)
-        os.symlink(ws, link)
-    except OSError:
-        pass
-
-
 def confirm_abort():
     """Sicherheitsabfrage bei 'q': True = abbrechen, False = weiter.
     Bei EOF (Ctrl-D) wird abgebrochen.
@@ -199,10 +189,13 @@ def banner(num_levels):
 
 def wipe_old_attempt(state_dir):
     """Beim Start eines neuen Durchgangs: alte Versuche löschen
-    (state/work, state/exam.state, state/result_*.txt)."""
-    work = os.path.join(state_dir, "work")
-    if os.path.isdir(work):
-        shutil.rmtree(work)
+    (zentrale Ablage g_work_root, Legacy-Pfad state/work,
+    state/exam.state, state/result_*.txt)."""
+    if g_work_root and os.path.isdir(g_work_root):
+        shutil.rmtree(g_work_root)
+    legacy = os.path.join(state_dir, "work")
+    if os.path.isdir(legacy):
+        shutil.rmtree(legacy)
     st = os.path.join(state_dir, "exam.state")
     if os.path.isfile(st):
         os.remove(st)
@@ -210,16 +203,21 @@ def wipe_old_attempt(state_dir):
     for f in glob.glob(os.path.join(state_dir, "result_*.txt")):
         os.remove(f)
         n += 1
-    print(tr("Alter Prüfungsstand gelöscht (neuer Durchgang): state/work, "
-             "state/exam.state, %d Result-Datei(en)." % n,
-             "Old exam state wiped (new attempt): state/work, "
-             "state/exam.state, %d result file(s)." % n))
+    print(tr("Alter Prüfungsstand gelöscht (neuer Durchgang): %s, "
+             "state/exam.state, %d Result-Datei(en)." % (g_work_root or "-", n),
+             "Old exam state wiped (new attempt): %s, "
+             "state/exam.state, %d result file(s)." % (g_work_root or "-", n)))
 
 
 def main():
     global g_root, g_limit, g_start, g_score, g_lang_en, g_color, g_clear
+    global g_work_root
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))
+    # Ablage für Kandidaten-Code: EXAM_WORK_ROOT (von start.sh auf
+    # <repo>/WORK/<exam> gesetzt); Fallback ohne Env: <root>/state/work.
+    g_work_root = (os.environ.get("EXAM_WORK_ROOT") or "").strip() or \
+        os.path.join(g_root, "state", "work")
     # Auf exakt "en"/"de" normalisieren: case-insensitive, beginnt mit 'e' → Englisch
     # (sonst würde assignment_EN.txt gesucht und fände sich nie).
     _raw_lang = (os.environ.get("EXAM_LANG") or "").strip().lower()
@@ -290,19 +288,17 @@ def main():
         print("============================================================\n")
         print_assignment(lang, ex_dir)
 
-        ws = os.path.join(g_root, "state", "work", level_name, chosen)
+        ws = os.path.join(g_work_root, level_name, chosen)
         os.makedirs(ws, exist_ok=True)
         ensure_candidate_files(ws, os.path.join(ex_dir, "candidate_file"))
-        update_work_symlink(ws)
         cand = primary_candidate(ex_dir, chosen)
-        work_link = os.path.join(g_root, "WORK")
 
         print("\n------------------------------------------------------------")
-        print(tr(f"  📁 Schreibordner (fest): {work_link} → Level {i + 1}: {chosen}",
-                 f"  📁 Your folder (fixed): {work_link} → Level {i + 1}: {chosen}"))
+        print(tr(f"  📁 Schreibordner (fest): {g_work_root}",
+                 f"  📁 Your folder (fixed): {g_work_root}"))
         print(tr(f"     aktuell: {ws}", f"     current: {ws}"))
-        print(tr(f"     cd \"{work_link}\"   (wird pro Level umgehängt)",
-                 f"     cd \"{work_link}\"   (re-points per level)"))
+        print(tr(f"     cd \"{g_work_root}\"   (pro Level Unterordner levelN/…)",
+                 f"     cd \"{g_work_root}\"   (level subfolder levelN/… per level)"))
         print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
         cand_path = os.path.join(ws, cand)
         print("------------------------------------------------------------")
