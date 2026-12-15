@@ -8,4 +8,4 @@ deren Adressen als Parameter übergeben werden.
 
 Deine Funktion muss wie folgt deklariert sein:
 
-voidft_swap(int *a, int *b);
+void ft_swap(int *a, int *b);
