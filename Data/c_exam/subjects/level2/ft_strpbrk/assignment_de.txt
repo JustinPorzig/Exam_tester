@@ -8,4 +8,4 @@ Repliziere exakt das Verhalten der Funktion strpbrk
 
 Die Funktion sollte wie folgt prototypisiert sein:
 
-char*ft_strpbrk(const char *s1, const char *s2);
+char *ft_strpbrk(const char *s1, const char *s2);
