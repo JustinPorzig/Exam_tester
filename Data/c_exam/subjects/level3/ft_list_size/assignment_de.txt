@@ -8,7 +8,7 @@ Liste zurückgibt.
 
 Sie muss wie folgt deklariert sein:
 
-intft_list_size(t_list *begin_list);
+int ft_list_size(t_list *begin_list);
 
 Du musst die folgende Struktur verwenden und sie in einer Datei namens
 ft_list.h abgeben:
