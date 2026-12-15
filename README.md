@@ -248,7 +248,6 @@ All variables are passed through by `start.sh` and work in every exam:
 | `EXAM_TIME` | `10800` | overall timer in seconds (3 h) |
 | `EXAM_GRADE_TIMEOUT` | `120` | timeout per grading run in seconds (kills infinite loops → 0 points, exam continues) |
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
-| `EXAM_FORCE_LEVEL1..6` | – | force a specific subject directory (only if it exists) |
 | `EXAM_WORK_ROOT` | `<repo>/WORK/<exam>` | candidate-code storage — set per exam by `start.sh`; export to override |
 
 ## ✅ Verify your environment
