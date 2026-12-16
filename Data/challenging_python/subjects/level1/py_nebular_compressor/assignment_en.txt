@@ -1,0 +1,24 @@
+Assignment name  : py_nebular_compressor
+Expected files   : py_nebular_compressor.py
+--------------------------------------------------------------------------------
+Write a function that compresses or decompresses a string using run-length encoding.
+
+The `action` argument must be `"compress"` or `"decompress"`, and `data` is the string to process:
+- Return `"Error"` if `action` is neither `"compress"` nor `"decompress"`.
+- Return `""` if `data` is an empty string.
+- When compressing, consecutive repeated characters are replaced by the character followed by the count (omit the count if the character appears only once consecutively).
+- Compression stacks a maximum of 9 characters per chunk (e.g., 13 `'a'`s `"aaaaaaaaaaaaa"` becomes `"a9a4"`).
+- When decompressing, expand compressed chunks back to the original string.
+
+Function signature:
+def py_nebular_compressor(action: str, data: str) -> str:
+
+Examples:
+  py_nebular_compressor("compress", "abc")  ->  "abc"
+  py_nebular_compressor("compress", "aabcccccaaa")  ->  "a2bc5a3"
+  py_nebular_compressor("compress", "aaaaaaaaaaaaa")  ->  "a9a4"
+  py_nebular_compressor("decompress", "a2bc5a3")  ->  "aabcccccaaa"
+  py_nebular_compressor("decompress", "a9a4")  ->  "aaaaaaaaaaaaa"
+  py_nebular_compressor("compress", "")  ->  ""
+  py_nebular_compressor("decompress", "")  ->  ""
+  py_nebular_compressor("invalid", "abc")  ->  "Error"

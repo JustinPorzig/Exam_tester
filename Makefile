@@ -5,7 +5,9 @@
 #   make c              → C-Prüfung starten
 #   make pybasic        → Python Basic-Prüfung starten
 #   make pymedium       → Python Medium-Prüfung starten
-#   make verify         → alle drei Test-Suiten fahren
+#   make challenging    → Challenging Python-Prüfung starten
+#   make indepth        → In Depth Python-Prüfung starten
+#   make verify         → alle fünf Test-Suiten fahren
 #   make clean          → Prüfungsstände löschen
 # =========================================================================
 # WORKSPACE-WURZEL. bewusst $(CURDIR) statt $(dir $(abspath …)):
@@ -14,15 +16,17 @@
 # Aufruf im Repo-Root (oder: make -C <root>).
 HERE := $(CURDIR)
 
-.PHONY: help c pybasic pymedium verify clean
+.PHONY: help c pybasic pymedium challenging indepth verify clean
 
 help:
 	@echo "Exam-Suite – bitte wählen:"
-	@echo "  make c         C-Prüfung starten (4 Level)"
-	@echo "  make pybasic   Python Basic-Prüfung starten"
-	@echo "  make pymedium  Python Medium-Prüfung starten"
-	@echo "  make verify    alle Test-Suiten fahren"
-	@echo "  make clean     Prüfungsstände löschen (state/, Tester-Binary)"
+	@echo "  make c           C-Prüfung starten (4 Level)"
+	@echo "  make pybasic     Python Basic-Prüfung starten"
+	@echo "  make pymedium    Python Medium-Prüfung starten"
+	@echo "  make challenging  Challenging Python-Prüfung starten"
+	@echo "  make indepth      In Depth Python-Prüfung starten"
+	@echo "  make verify       alle Test-Suiten fahren"
+	@echo "  make clean        Prüfungsstände löschen (state/, Tester-Binary)"
 	@echo ""
 	@echo "Oder interaktiv: ./start.sh   (Menü; ./start.sh --list für Pools)"
 
@@ -35,14 +39,20 @@ pybasic:
 pymedium:
 	@cd "$(HERE)" && ./start.sh 3
 
+challenging:
+	@cd "$(HERE)" && ./start.sh 4
+
+indepth:
+	@cd "$(HERE)" && ./start.sh 5
+
 verify:
-	@for d in Data/c_exam Data/python_basic Data/python_medium; do \
+	@for d in Data/c_exam Data/python_basic Data/python_medium Data/challenging_python Data/indepth_python; do \
 		echo ""; \
 		echo "=== Test-Suite: $$d"; \
 		(cd "$(HERE)/$$d" && ./run_tests.sh) | tail -1; \
 	done
 
 clean:
-	@rm -rf "$(HERE)/Data/c_exam/state" "$(HERE)/Data/python_basic/state" "$(HERE)/Data/python_medium/state" "$(HERE)/Data/c_exam/tester/exam"
+	@rm -rf "$(HERE)/Data/c_exam/state" "$(HERE)/Data/python_basic/state" "$(HERE)/Data/python_medium/state" "$(HERE)/Data/challenging_python/state" "$(HERE)/Data/indepth_python/state" "$(HERE)/Data/c_exam/tester/exam"
 	@find "$(HERE)" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 	@echo "Prüfungsstände gelöscht (state/, Tester-Binary, __pycache__)."

@@ -1,0 +1,279 @@
+[
+ {
+  "id": 1,
+  "level": 1,
+  "difficulty": "easy",
+  "name": "py_compress_decompress",
+  "file": "py_compress_decompress.py",
+  "description": {
+   "en": "Write two functions: `compress` and `decompress`.\n\n`compress(s: str) -> str`:\n- Takes a string and compresses consecutive repeated characters by appending the count after the character.\n- If a character appears only once consecutively, omit the number '1'.\n- If the input string is empty, return an empty string.\n\n`decompress(s: str) -> str`:\n- Takes a compressed string and expands it back to its uncompressed form.\n- Handles multi-digit counts (e.g., \"a12\" -> 12 'a's).\n- If no count follows a character, it counts as 1.",
+   "de": "Schreibe zwei Funktionen: `compress` und `decompress`.\n\n`compress(s: str) -> str`:\n- Komprimiert aufeinanderfolgende Zeichen durch Anfügen der Anzahl.\n- Bei einzelnen Zeichen die '1' weglassen.\n- Gibt bei leerem String einen leeren String zurück.\n\n`decompress(s: str) -> str`:\n- Entpackt einen komprimierten String in seine Ursprungsform.\n- Unterstützt mehrstellige Zahlen (z. B. \"a12\" -> 12 mal 'a').",
+   "fr": "Écris deux fonctions : `compress` et `decompress`.\n\n`compress(s: str) -> str` :\n- Compresse les caractères consécutifs répétés en ajoutant leur nombre après le caractère.\n- Omets le nombre '1' pour un caractère unique.\n- Renvoie une chaîne vide si l'entrée est vide.\n\n`decompress(s: str) -> str` :\n- Décompresse une chaîne compressée vers sa forme initiale.\n- Gère les nombres à plusieurs chiffres (ex. \"a12\" -> 12 'a').",
+   "es": "Escribe dos funciones: `compress` y `decompress`.\n\n`compress(s: str) -> str`:\n- Comprime caracteres consecutivos repetidos añadiendo el recuento.\n- Omite el número '1' si el carácter aparece una sola vez.\n- Devuelve una cadena vacía si la entrada está vacía.\n\n`decompress(s: str) -> str`:\n- Descomprime una cadena comprimida a su forma original.\n- Admite recuentos de varios dígitos (ej. \"a12\" -> 12 'a').",
+   "it": "Scrivi due funzioni: `compress` e `decompress`.\n\n`compress(s: str) -> str`:\n- Comprime i caratteri consecutivi ripetuti aggiungendo il conteggio.\n- Ometti il numero '1' se il carattere compare una sola volta.\n- Restituisce una stringa vuota se l'input è vuoto.\n\n`decompress(s: str) -> str`:\n- Decomprime una stringa compressa nella sua forma originale.\n- Gestisce conteggi a più cifre (es. \"a12\" -> 12 'a').",
+   "ru": "Напишите две функции: `compress` и `decompress`.\n\n`compress(s: str) -> str`:\n- Сжимает последовательно повторяющиеся символы, добавляя их количество после символа.\n- Если символ встречается подряд только один раз, цифра '1' опускается.\n- Если входная строка пуста, возвращает пустую строку.\n\n`decompress(s: str) -> str`:\n- Распаковывает сжатую строку в исходную форму.\n- Поддерживает многозначные числа (например, \"a12\" -> 12 букв 'a').",
+   "tr": "`compress` ve `decompress` adında iki fonksiyon yazın.\n\n`compress(s: str) -> str`:\n- Bir dize alır ve ardışık tekrarlanan karakterleri yanına sayı ekleyerek sıkıştırır.\n- Tekrarlanmayan karakterler için '1' sayısını eklemeyin.\n- Giriş boş dize ise boş dize döndürün.\n\n`decompress(s: str) -> str`:\n- Sıkıştırılmış bir dizeyi açarak orijinal haline döndürür.\n- Çok basamaklı sayıları destekler (ör. \"a12\" -> 12 tane 'a').",
+   "zh": "编写两个函数：`compress` 和 `decompress`。\n\n`compress(s: str) -> str`：\n- 接收一个字符串，通过在连续重复字符后附加出现次数来进行压缩。\n- 如果字符仅连续出现一次，则省略数字 '1'。\n- 如果输入字符串为空，则返回空字符串。\n\n`decompress(s: str) -> str`：\n- 接收压缩后的字符串并解压还原为原始形式。\n- 支持多位数计数（例如 \"a12\" -> 12个 'a'）。",
+   "ar": "اكتب دالتين: `compress` و `decompress`.\n\n`compress(s: str) -> str`:\n- تضغط الحروف المتتالية المكررة عن طريق إرفاق عدد مرات تكرارها بعد الحرف.\n- في حال تكرار الحرف مرة واحدة فقط، احذف الرقم '1'.\n- إذا كانت السلسلة المدخلة فارغة، تُرجع سلسلة فارغة.\n\n`decompress(s: str) -> str`:\n- تفك ضغط السلسلة المضغوطة وتعيدها إلى شكلها الأصلي.\n- تدعم الأعداد المكونة من عدة خانات (مثال: \"a12\" -> 12 حرف 'a')."
+  },
+  "signature": "def compress(s: str) -> str:",
+  "examples": [
+   {
+    "input": "compress(\"aabcccccaaa\")",
+    "output": "\"a2bc5a3\""
+   },
+   {
+    "input": "decompress(\"a2bc5a3\")",
+    "output": "\"aabcccccaaa\""
+   },
+   {
+    "input": "compress(\"\")",
+    "output": "\"\""
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "level": 1,
+  "difficulty": "easy",
+  "name": "py_nebular_compressor",
+  "file": "py_nebular_compressor.py",
+  "description": {
+   "en": "Write a function that compresses or decompresses a string using run-length encoding.\n\nThe `action` argument must be `\"compress\"` or `\"decompress\"`, and `data` is the string to process:\n- Return `\"Error\"` if `action` is neither `\"compress\"` nor `\"decompress\"`.\n- Return `\"\"` if `data` is an empty string.\n- When compressing, consecutive repeated characters are replaced by the character followed by the count (omit the count if the character appears only once consecutively).\n- Compression stacks a maximum of 9 characters per chunk (e.g., 13 `'a'`s `\"aaaaaaaaaaaaa\"` becomes `\"a9a4\"`).\n- When decompressing, expand compressed chunks back to the original string.",
+   "de": "Schreiben Sie eine Funktion, die eine Zeichenkette mittels Lauflängenkodierung (RLE) komprimiert oder dekomprimiert.\n\nDas Argument `action` muss `\"compress\"` oder `\"decompress\"` sein, und `data` ist die zu verarbeitende Zeichenkette:\n- Geben Sie `\"Error\"` zurück, wenn `action` weder `\"compress\"` noch `\"decompress\"` ist.\n- Geben Sie `\"\"` zurück, wenn `data` eine leere Zeichenkette ist.\n- Beim Komprimieren werden aufeinanderfolgende gleiche Zeichen durch das Zeichen gefolgt von ihrer Anzahl ersetzt (bei Anzahl 1 entfällt die Zahl).\n- Die Komprimierung gruppiert maximal 9 Zeichen pro Block (z. B. wird `\"aaaaaaaaaaaaa\"` zu `\"a9a4\"`).\n- Beim Dekomprimieren werden die komprimierten Blöcke wieder in die ursprüngliche Zeichenkette umgewandelt.",
+   "fr": "Écrivez une fonction qui compresse ou décompresse une chaîne de caractères par codage par plages (RLE).\n\nL'argument `action` doit être `\"compress\"` ou `\"decompress\"`, et `data` est la chaîne à traiter :\n- Retourne `\"Error\"` si `action` n'est ni `\"compress\"` ni `\"decompress\"`.\n- Retourne `\"\"` si `data` est une chaîne vide.\n- Lors de la compression, les caractères identiques consécutifs sont remplacés par le caractère suivi du nombre d'occurrences (sans le chiffre `1` s'il n'apparaît qu'une fois).\n- La compression regroupe au maximum 9 caractères par bloc (ex. : `\"aaaaaaaaaaaaa\"` devient `\"a9a4\"`).\n- Lors de la décompression, réétendez les blocs compressés vers la chaîne d'origine.",
+   "es": "Escribe una función que comprima o descomprima una cadena de caracteres usando codificación por longitud de ejecución (RLE).\n\nEl argumento `action` debe ser `\"compress\"` o `\"decompress\"`, y `data` es la cadena a procesar:\n- Devuelve `\"Error\"` si `action` no es ni `\"compress\"` ni `\"decompress\"`.\n- Devuelve `\"\"` si `data` es una cadena vacía.\n- Al comprimir, los caracteres repetidos consecutivos se reemplazan por el carácter seguido de su cantidad (omite el `1` si aparece solo una vez).\n- La compresión agrupa un máximo de 9 caracteres por bloque (p. ej., `\"aaaaaaaaaaaaa\"` pasa a ser `\"a9a4\"`).\n- Al descomprimir, expande los bloques comprimidos de vuelta a la cadena original.",
+   "it": "Scrivi una funzione che comprime o decomprime una stringa usando la codifica run-length (RLE).\n\nL'argomento `action` deve essere `\"compress\"` o `\"decompress\"`, e `data` è la stringa da elaborare:\n- Restituisce `\"Error\"` se `action` non è né `\"compress\"` né `\"decompress\"`.\n- Restituisce `\"\"` se `data` è una stringa vuota.\n- Durante la compressione, i caratteri ripetuti consecutivamente vengono sostituiti dal carattere seguito dal conteggio (ometti `1` se appare una sola volta).\n- La compressione raggruppa al massimo 9 caratteri per blocco (es. `\"aaaaaaaaaaaaa\"` diventa `\"a9a4\"`).\n- Durante la decompressione, espandi i blocchi compressi nella stringa originale.",
+   "ru": "Напишите функцию, которая сжимает или распаковывает строку с помощью кодирования длин серий (RLE).\n\nАргумент `action` должен быть `\"compress\"` или `\"decompress\"`, а `data` - обрабатываемая строка:\n- Возвращает `\"Error\"`, если `action` не равен ни `\"compress\"`, ни `\"decompress\"`.\n- Возвращает `\"\"`, если `data` - пустая строка.\n- При сжатии подряд идущие одинаковые символы заменяются на символ и их количество (если символ встречается 1 раз, цифра `1` опускается).\n- Сжатие объединяет максимум 9 символов в один блок (например, `\"aaaaaaaaaaaaa\"` превращается в `\"a9a4\"`).\n- При распаковке восстановите исходную строку из сжатых блоков.",
+   "tr": "Bir metni çalışma uzunluğu kodlaması (RLE) ile sıkıştıran veya açan bir fonksiyon yazın.\n\n`action` argümanı `\"compress\"` veya `\"decompress\"` olmalıdır ve `data` işlenecek metindir:\n- `action` ne `\"compress\"` ne de `\"decompress\"` ise `\"Error\"` döndürün.\n- `data` boş bir metin ise `\"\"` döndürün.\n- Sıkıştırırken ardışık tekrarlanan karakterler, karakter ve tekrar sayısı ile değiştirilir (tek kez geçiyorsa `1` yazılmaz).\n- Sıkıştırma her blokta en fazla 9 karakter gruplar (ör. `\"aaaaaaaaaaaaa\"` -> `\"a9a4\"`).\n- Açarken sıkıştırılmış blokları tekrar orijinal metne dönüştürün.",
+   "zh": "编写一个使用游程编码（RLE）来压缩或解压字符串的函数。\n\n参数 `action` 必须是 `\"compress\"` 或 `\"decompress\"`，`data` 是要处理的字符串：\n- 如果 `action` 既不是 `\"compress\"` 也不是 `\"decompress\"`，返回 `\"Error\"`。\n- 如果 `data` 是空字符串，返回 `\"\"`。\n- 压缩时，连续重复的字符替换为该字符及其出现次数（若仅出现 1 次，省略数字 `1`）。\n- 压缩时每组最多堆叠 9 个字符（例如 `\"aaaaaaaaaaaaa\"` 变为 `\"a9a4\"`）。\n- 解压时，将压缩后的片段还原为原始字符串。",
+   "ar": "اكتب دالة تقوم بضغط أو فك ضغط سلسلة نصية باستخدام ترميز طول التشغيل (RLE).\n\nيجب أن يكون المعامل `action` إما `\"compress\"` أو `\"decompress\"`، و `data` هو النص المطلوب معالجته:\n- أرجع `\"Error\"` إذا لم يكن `action` لا `\"compress\"` ولا `\"decompress\"`.\n- أرجع `\"\"` إذا كان `data` نصًا فارغًا.\n- عند الضغط، تُستبدل الأحرف المتكررة المتتالية بالحرف متبوعًا بعدد التكرارات (يُحذف الرقم `1` إذا ظهر الحرف مرة واحدة فقط).\n- يجمع الضغط بحد أقصى 9 أحرف في كل جزء (مثلاً `\"aaaaaaaaaaaaa\"` تصبح `\"a9a4\"`).\n- عند فك الضغط، أعد توسيع الأجزاء المضغوطة إلى النص الأصلي."
+  },
+  "signature": "def py_nebular_compressor(action: str, data: str) -> str:",
+  "examples": [
+   {
+    "input": "py_nebular_compressor(\"compress\", \"abc\")",
+    "output": "\"abc\""
+   },
+   {
+    "input": "py_nebular_compressor(\"compress\", \"aabcccccaaa\")",
+    "output": "\"a2bc5a3\""
+   },
+   {
+    "input": "py_nebular_compressor(\"compress\", \"aaaaaaaaaaaaa\")",
+    "output": "\"a9a4\""
+   },
+   {
+    "input": "py_nebular_compressor(\"decompress\", \"a2bc5a3\")",
+    "output": "\"aabcccccaaa\""
+   },
+   {
+    "input": "py_nebular_compressor(\"decompress\", \"a9a4\")",
+    "output": "\"aaaaaaaaaaaaa\""
+   },
+   {
+    "input": "py_nebular_compressor(\"compress\", \"\")",
+    "output": "\"\""
+   },
+   {
+    "input": "py_nebular_compressor(\"decompress\", \"\")",
+    "output": "\"\""
+   },
+   {
+    "input": "py_nebular_compressor(\"invalid\", \"abc\")",
+    "output": "\"Error\""
+   }
+  ],
+  "unverified": true
+ },
+ {
+  "id": 3,
+  "level": 3,
+  "difficulty": "medium",
+  "name": "py_spiral_matrix",
+  "file": "py_spiral_matrix.py",
+  "description": {
+   "en": "Write a function that generates an `n x n` 2D matrix filled with numbers from 1 to `n^2` in clockwise spiral order.\n\nThe spiral starts at the top-left cell (0, 0) moving right, then down, then left, then up, continuing inwards.",
+   "de": "Schreibe eine Funktion, die eine `n x n` 2D-Matrix generiert, die im Uhrzeigersinn spiralförmig mit Zahlen von 1 bis `n^2` gefüllt ist.\n\nDie Spirale beginnt in der oberen linken Zelle (0, 0) und verläuft nach rechts, unten, links und oben nach innen.",
+   "fr": "Écris une fonction qui génère une matrice 2D `n x n` remplie de nombres de 1 à `n^2` dans l'ordre d'une spirale dans le sens des aiguilles d'une montre.\n\nLa spirale commence dans la case en haut à gauche (0, 0) vers la droite, puis vers le bas, la gauche et le haut.",
+   "es": "Escribe una función que genere una matriz 2D de `n x n` rellena con números del 1 al `n^2` en orden espiral en el sentido de las agujas del reloj.\n\nLa espiral comienza en la casilla superior izquierda (0, 0) moviéndose a la derecha, abajo, izquierda y arriba.",
+   "it": "Scrivi una funzione che generi una matrice 2D `n x n` riempita con numeri da 1 a `n^2` in ordine a spirale oraria.\n\nLa spirale inizia dalla cella in alto a sinistra (0, 0) muovendosi verso destra, basso, sinistra e alto.",
+   "ru": "Напишите функцию, которая генерирует двумерную матрицу `n x n`, заполненную числами от 1 до `n^2` по часовой стрелке по спирали.\n\nСпираль начинается в левой верхней ячейке (0, 0) и движется вправо, вниз, влево и вверх вовнутрь.",
+   "tr": "Saat yönünde spiral düzenle 1'den `n^2`'ye kadar sayılarla dolu `n x n` boyutunda 2D bir matris üreten bir fonksiyon yazın.\n\nSpiral, sol üst hücreden (0, 0) başlayarak sağa, aşağıya, sola ve yukarıya doğru içeriye kıvrılarak ilerler.",
+   "zh": "编写一个函数，生成一个 `n x n` 的二维矩阵，按照顺时针螺旋顺序填入从 1 到 `n^2` 的数字。\n\n螺旋从左上角单元格 (0, 0) 开始，向右、向下、向左、向上延伸，并不断向内螺旋。",
+   "ar": "اكتب دالة تُنشئ مصفوفة ثنائية الأبعاد بحجم `n x n` مملوءة بالأرقام من 1 إلى `n^2` بترتيب حلزوني باتجاه عقارب الساعة.\n\nيبدأ الحلزون من الخلية العلوية اليسرى (0, 0) ممتداً باتجاه اليمين، ثم الأسفل، ثم اليسار، ثم الأعلى نحو الداخل."
+  },
+  "signature": "def generate_spiral(n: int) -> list[list[int]]:",
+  "examples": [
+   {
+    "input": "generate_spiral(3)",
+    "output": "[[1, 2, 3], [8, 9, 4], [7, 6, 5]]"
+   },
+   {
+    "input": "generate_spiral(1)",
+    "output": "[[1]]"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "level": 1,
+  "difficulty": "medium",
+  "name": "py_graph_cycle_detector",
+  "file": "py_graph_cycle_detector.py",
+  "description": {
+   "en": "Write a function that determines whether a directed graph contains at least one cycle.\n\nThe function takes a dictionary representing an adjacency list where keys are integer node IDs and values are lists of integer neighbor node IDs.\n\nThe function should:\n- Return True if the directed graph contains a cycle.\n- Return False if the graph is acyclic or if the input graph dictionary is empty.\n- Correctly handle graphs with multiple disconnected components.",
+   "de": "Schreibe eine Funktion, die bestimmt, ob ein gerichteter Graph mindestens einen Zyklus enthält.\n\nDie Funktion erhält ein Dictionary als Adjazenzliste.\n- Gibt True zurück, wenn ein Zyklus existiert.\n- Gibt False zurück, wenn der Graph azyklisch oder leer ist.",
+   "fr": "Écris une fonction qui détermine si un graphe orienté contient au moins un cycle.\n\nLa fonction prend un dictionnaire représentant une liste d'adjacence.\n- Renvoie True si le graphe contient un cycle.\n- Renvoie False si le graphe est acyclique ou vide.",
+   "es": "Escribe una función que determine si un grafo dirigido contiene al menos un ciclo.\n\nLa función toma un diccionario que representa una lista de adyacencia.\n- Devuelve True si el grafo contiene un ciclo.\n- Devuelve False si el grafo es acíclico o está vacío.",
+   "it": "Scrivi una funzione che determini se un grafo diretto contiene almeno un ciclo.\n\nLa funzione prende un dizionario che representa una lista di adiacenza.\n- Restituisce True se il grafo contiene un ciclo.\n- Restituisce False se il grafo è aciclico o vuoto.",
+   "ru": "Напишите функцию, которая определяет, содержит ли ориентированный граф хотя бы один цикл.\n\nФункция принимает словарь, представляющий список смежности.\n- Возвращает True, если граф содержит цикл.\n- Возвращает False, если граф ацикличен или пуст.",
+   "tr": "Yönlü bir grafın en az bir döngü içerip içermediğini belirleyen bir fonksiyon yazın.\n\nFonksiyon, komşuluk listesi sözlüğünü alır.\n- Döngü varsa True döndürür.\n- Graf döngüsüzse veya boşsa False döndürür.",
+   "zh": "编写一个函数，判断有向图中是否包含至少一个环。\n\n函数接收一个表示邻接表的字典。\n- 如果包含环则返回 True。\n- 如果无环或为空则返回 False。",
+   "ar": "اكتب دالة تحدد ما إذا كان الرسم البياني الموجّه يحتوي على دورة واحدة على الأقل.\n\nتأخذ الدالة قاموساً يمثل قائمة المجاورة.\n- تُرجع True إذا كان الرسم البياني يحتوي على دورة.\n- تُرجع False إذا كان الرسم البياني لا دورياً أو فارغاً."
+  },
+  "signature": "def py_graph_cycle_detector(graph: dict[int, list[int]]) -> bool:",
+  "examples": [
+   {
+    "input": "py_graph_cycle_detector({0: [1], 1: [2], 2: [0]})",
+    "output": "True"
+   },
+   {
+    "input": "py_graph_cycle_detector({0: [1], 1: [2], 2: []})",
+    "output": "False"
+   },
+   {
+    "input": "py_graph_cycle_detector({})",
+    "output": "False"
+   }
+  ],
+  "forbidden": [
+   "graphlib.TopologicalSorter"
+  ]
+ },
+ {
+  "id": 5,
+  "level": 1,
+  "difficulty": "medium",
+  "name": "py_room_scheduler",
+  "file": "py_room_scheduler.py",
+  "description": {
+   "en": "Write a function that determines the minimum number of meeting rooms required to schedule a list of meeting time intervals without overlap, and assigns meetings to rooms.\n\nEach meeting is represented as a list of two integers `[start_time, end_time]`.\n\nThe function should:\n- Sort meetings by start time and assign them to available rooms sequentially.\n- Return a dictionary containing:\n  - `\"rooms_needed\"`: the integer count of rooms required.\n  - `\"room_assignments\"`: a dictionary mapping each integer `room_id` (starting from `0`) to a list of scheduled meeting intervals (`list[list[int]]`) assigned to that room.\n- If the input list is empty, return `{\"rooms_needed\": 0, \"room_assignments\": {}}`.",
+   "de": "Schreibe eine Funktion, die die minimale Anzahl an Besprechungsraeumen bestimmt, die noetig sind, um eine Liste von Zeitintervallen ohne Ueberschneidung zu planen, und die Meetings den Raeumen zuweist.\n\nJedes Meeting wird als Liste von zwei Ganzzahlen `[start_time, end_time]` dargestellt.\n\nDie Funktion muss:\n- Die Meetings nach Startzeit sortieren und sie nacheinander freien Raeumen zuweisen.\n- Ein Dictionary mit folgenden Schluesseln zurueckgeben:\n  - `\"rooms_needed\"`: die ganzzahlige Anzahl benoetigter Raeume.\n  - `\"room_assignments\"`: ein Dictionary, das jeder Ganzzahl `room_id` (beginnend bei `0`) die Liste der diesem Raum zugewiesenen Meetings (`list[list[int]]`) zuordnet.\n- Bei einer leeren Eingabeliste `{\"rooms_needed\": 0, \"room_assignments\": {}}` zurueckgeben.",
+   "fr": "Écris une fonction qui détermine le nombre minimum de salles de réunion nécessaires pour planifier une liste d'intervalles horaires sans chevauchement, et assigne les réunions aux salles.\n\nChaque réunion est représentée par une liste de deux entiers `[start_time, end_time]`.\n\nLa fonction doit :\n- Trier les réunions par heure de début et les assigner séquentiellement aux salles disponibles.\n- Renvoyer un dictionnaire contenant :\n  - `\"rooms_needed\"` : le nombre entier de salles nécessaires.\n  - `\"room_assignments\"` : un dictionnaire associant chaque entier `room_id` (à partir de `0`) à la liste des réunions planifiées (`list[list[int]]`) dans cette salle.\n- Si la liste d'entrée est vide, renvoyer `{\"rooms_needed\": 0, \"room_assignments\": {}}`.",
+   "es": "Escribe una función que determine el número mínimo de salas de reuniones necesarias para programar una lista de intervalos de tiempo sin solapamientos y asigne las reuniones a las salas.\n\nCada reunión se representa como una lista de dos enteros `[start_time, end_time]`.\n\nLa función debe:\n- Ordenar las reuniones por hora de inicio y asignarlas secuencialmente a las salas disponibles.\n- Devolver un diccionario que contenga:\n  - `\"rooms_needed\"`: la cantidad entera de salas necesarias.\n  - `\"room_assignments\"`: un diccionario que mapea cada entero `room_id` (empezando desde `0`) a la lista de reuniones programadas (`list[list[int]]`) asignadas a esa sala.\n- Si la lista de entrada está vacía, devolver `{\"rooms_needed\": 0, \"room_assignments\": {}}`.",
+   "it": "Scrivi una funzione che determini il numero minimo di sale riunioni necessarie per pianificare una lista di intervalli orari senza sovrapposizioni e assegni le riunioni alle sale.\n\nOgni riunione è rappresentata come una lista di due interi `[start_time, end_time]`.\n\nLa funzione deve:\n- Ordinare le riunioni per ora di inizio e assegnarle sequenzialmente alle sale disponibili.\n- Restituire un dizionario contenente:\n  - `\"rooms_needed\"`: il numero intero di sale necessarie.\n  - `\"room_assignments\"`: un dizionario che mappa ciascun intero `room_id` (a partire da `0`) alla lista delle riunioni pianificate (`list[list[int]]`) assegnate a quella sala.\n- Se la lista di input è vuota, restituire `{\"rooms_needed\": 0, \"room_assignments\": {}}`.",
+   "ru": "Напишите функцию, которая определяет минимальное количество переговорных комнат, необходимых для планирования списка временных интервалов без пересечений, и распределяет встречи по комнатам.\n\nКаждая встреча представлена списком из двух целых чисел `[start_time, end_time]`.\n\nФункция должна:\n- Отсортировать встречи по времени начала и последовательно назначить их в свободные комнаты.\n- Вернуть словарь со следующими ключами:\n  - `\"rooms_needed\"`: целое число требуемых комнат.\n  - `\"room_assignments\"`: словарь, сопоставляющий целочисленный `room_id` (начиная с `0`) со списком запланированных встреч (`list[list[int]]`) в этой комнате.\n- Если входной список пуст, вернуть `{\"rooms_needed\": 0, \"room_assignments\": {}}`.",
+   "tr": "Çakışma olmadan bir toplantı zaman aralıkları listesini planlamak için gereken minimum toplantı odası sayısını belirleyen ve toplantıları odalara atayan bir fonksiyon yazın.\n\nHer toplantı iki tam sayıdan oluşan bir liste `[start_time, end_time]` olarak temsil edilir.\n\nFonksiyon şunları yapmalıdır:\n- Toplantıları başlangıç saatine göre sıralamalı ve uygun odalara sırayla atamalıdır.\n- Aşağıdaki anahtarları içeren bir sözlük döndürmelidir:\n  - `\"rooms_needed\"`: gereken oda sayısını belirten tam sayı.\n  - `\"room_assignments\"`: `0`'dan başlayan her `room_id` tam sayısını o odaya atanan toplantı listesine (`list[list[int]]`) eşleyen sözlük.\n- Giriş listesi boşsa `{\"rooms_needed\": 0, \"room_assignments\": {}}` döndürmelidir.",
+   "zh": "编写一个函数，计算无重叠安排一组会议时间区间所需的最少会议室数量，并将会议分配到各个会议室。\n\n每个会议由两个整数组成的列表 `[start_time, end_time]` 表示。\n\n函数要求：\n- 按开始时间对会议排序，并依次分配到可用的会议室。\n- 返回包含以下键的字典：\n  - `\"rooms_needed\"`：所需会议室数量的整数。\n  - `\"room_assignments\"`：将每个整数 `room_id`（从 `0` 开始）映射到分配给该会议室的会议列表（`list[list[int]]`）的字典。\n- 如果输入列表为空，返回 `{\"rooms_needed\": 0, \"room_assignments\": {}}`。",
+   "ar": "اكتب دالة تحدد الحد الأدنى لعدد غرف الاجتماعات المطلوبة لجدولة قائمة من الفترات الزمنية للاجتماعات دون تداخل، وتوزع الاجتماعات على الغرف.\n\nيُمثَّل كل اجتماع بقائمة من عددين صحيحين `[start_time, end_time]`.\n\nيجب على الدالة:\n- ترتيب الاجتماعات حسب وقت البدء وتوزيعها بالتسلسل على الغرف المتاحة.\n- إرجاع قاموس يحتوي على:\n  - `\"rooms_needed\"`: العدد الصحيح للغرف المطلوبة.\n  - `\"room_assignments\"`: قاموس يربط كل رقم غرفة صحيح `room_id` (يبدأ من `0`) بقائمة الاجتماعات المجدولة (`list[list[int]]`) المخصصة لتلك الغرفة.\n- إذا كانت قائمة الإدخال فارغة، إرجاع `{\"rooms_needed\": 0, \"room_assignments\": {}}`."
+  },
+  "signature": "def py_room_scheduler(meetings: list[list[int]]) -> dict[str, Any]:",
+  "examples": [
+   {
+    "input": "py_room_scheduler([[0, 30], [5, 10], [15, 20]])",
+    "output": "{\"rooms_needed\": 2, \"room_assignments\": {0: [[0, 30]], 1: [[5, 10], [15, 20]]}}"
+   },
+   {
+    "input": "py_room_scheduler([])",
+    "output": "{\"rooms_needed\": 0, \"room_assignments\": {}}"
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "level": 2,
+  "difficulty": "medium",
+  "name": "py_island_matrix_counter",
+  "file": "py_island_matrix_counter.py",
+  "description": {
+   "en": "Write a function island_matrix_counter(matrix) that receives a 2D matrix containing \"1\" and \"0\" string values and returns the total number of islands.\n\nAn island is a group of connected \"1\" cells. Cells are considered connected only when they are directly adjacent horizontally (left, right) or vertically (up, down). Diagonal cells do not count as connected.\n\nRequirements:\n- \"1\" represents land.\n- \"0\" represents water.\n- Count each separate island exactly once.\n- An empty matrix (or matrix with no rows) should return 0.\n- DFS/BFS traversal or matrix mutation can be used to explore each complete island.",
+   "de": "Schreibe eine Funktion `island_matrix_counter(matrix)`, die die Gesamtzahl der Inseln in einer 2D-Matrix aus \"1\" und \"0\" Zeichenwerten zurückgibt.\n\n- Eine Insel besteht aus waagerecht oder senkrecht verbundenen \"1\"-Zellen (Diagonale zählt nicht).\n- Gibt 0 bei einer leeren Matrix zurück.",
+   "fr": "Écris une fonction `island_matrix_counter(matrix)` qui renvoie le nombre total d'îles dans une matrice 2D contenant des valeurs \"1\" et \"0\".\n\n- Une île est un groupe de cases \"1\" connectées horizontalement ou verticalement (les diagonales ne comptent pas).\n- Renvoie 0 si la matrice est vide.",
+   "es": "Escribe una función `island_matrix_counter(matrix)` que devuelva el número total de islas en una matriz 2D con valores \"1\" y \"0\".\n\n- Una isla es un grupo de celdas \"1\" conectadas horizontal o verticalmente (las diagonales no cuentan).\n- Devuelve 0 si la matriz está vacía.",
+   "it": "Scrivi una funzione `island_matrix_counter(matrix)` che restituisca il numero totale di isole in una matrice 2D contenente valori \"1\" e \"0\".\n\n- Un'isola è un gruppo di celle \"1\" connesse orizzontalmente o verticalmente (le diagonali non contano).\n- Restituisce 0 per una matrice vuota.",
+   "ru": "Напишите функцию `island_matrix_counter(matrix)`, которая возвращает общее количество островов в двумерной матрице со значениями \"1\" и \"0\".\n\n- Остров - это группа ячеек \"1\", связанных по горизонтали или вертикали (диагонали не учитываются).\n- Возвращает 0 для пустой матрицы.",
+   "tr": "`island_matrix_counter(matrix)` adında, \"1\" ve \"0\" karakterlerinden oluşan 2D bir matristeki toplam ada sayısını döndüren bir fonksiyon yazın.\n\n- Bir ada, yatay veya dikey olarak birbirine bağlı \"1\" hücrelerinden oluşur (Çapraz bağlantılar sayılmaz).\n- Boş matris için 0 döndürür.",
+   "zh": "编写一个函数 `island_matrix_counter(matrix)`，返回包含 \"1\" 和 \"0\" 字符串值的二维矩阵中的岛屿总数。\n\n- 岛屿是由水平或垂直相邻的 \"1\" 单元格构成的区域（对角线不算连接）。\n- 对于空矩阵应返回 0。",
+   "ar": "اكتب دالة `island_matrix_counter(matrix)` تُرجع إجمالي عدد الجزر في مصفوفة ثنائية الأبعاد تحتوي على قيم \"1\" و \"0\".\n\n- تُعتبر الجزيرة مجموعة من خلايا \"1\" المتصلة أفقياً أو رأسياً (الاتصالات القطرية لا تُحتسب).\n- تُرجع 0 إذا كانت المصفوفة فارغة."
+  },
+  "signature": "def island_matrix_counter(matrix: list[list[str]]) -> int:",
+  "examples": [
+   {
+    "input": "island_matrix_counter([[\"1\", \"1\", \"1\", \"1\", \"0\"], [\"1\", \"1\", \"1\", \"0\", \"0\"], [\"1\", \"1\", \"1\", \"1\", \"0\"], [\"0\", \"0\", \"0\", \"0\", \"0\"]])",
+    "output": "1"
+   },
+   {
+    "input": "island_matrix_counter([[\"1\", \"1\", \"0\", \"0\", \"0\"], [\"1\", \"1\", \"0\", \"0\", \"0\"], [\"0\", \"0\", \"1\", \"0\", \"0\"], [\"0\", \"0\", \"0\", \"1\", \"1\"]])",
+    "output": "3"
+   },
+   {
+    "input": "island_matrix_counter([])",
+    "output": "0"
+   }
+  ],
+  "allowed": "import typing"
+ },
+ {
+  "id": 7,
+  "level": 2,
+  "difficulty": "hard",
+  "name": "py_prism_detector",
+  "file": "py_prism_detector.py",
+  "description": {
+   "en": "Write a function that searches for all occurrences of a target word pattern within a 2D grid of characters in all 8 cardinal and diagonal directions.\n\nThe directions and their `(drow, dcol)` codes are:\n- (0, 1) -> \"H\" (Horizontal right)\n- (0, -1) -> \"H-\" (Horizontal left)\n- (1, 0) -> \"V\" (Vertical down)\n- (-1, 0) -> \"V-\" (Vertical up)\n- (1, 1) -> \"D1\" (Diagonal down-right)\n- (-1, -1) -> \"D1-\" (Diagonal up-left)\n- (1, -1) -> \"D2\" (Diagonal down-left)\n- (-1, 1) -> \"D2-\" (Diagonal up-right)\n\nThe function should:\n- Take a grid of strings `grid` (which may be rectangular; row count and row length do not need to match) and a target string `pattern` (whose length does not need to match the grid dimensions).\n- Return a list of tuples `(row, col, direction_code)` for each match, where `row` is the row index and `col` is the column index of the first character.\n- Return an empty list `[]` if either `grid` or `pattern` is empty.",
+   "de": "Schreibe eine Funktion, die alle Vorkommen eines Zielmusters in einem 2D-Zeichenraster in allen 8 Himmels- und Diagonalrichtungen sucht.\n\nDie Richtungen und ihre `(drow, dcol)`-Codes sind:\n- (0, 1) -> \"H\" (Horizontal rechts)\n- (0, -1) -> \"H-\" (Horizontal links)\n- (1, 0) -> \"V\" (Vertikal nach unten)\n- (-1, 0) -> \"V-\" (Vertikal nach oben)\n- (1, 1) -> \"D1\" (Diagonal unten-rechts)\n- (-1, -1) -> \"D1-\" (Diagonal oben-links)\n- (1, -1) -> \"D2\" (Diagonal unten-links)\n- (-1, 1) -> \"D2-\" (Diagonal oben-rechts)\n\nDie Funktion muss:\n- Ein Raster aus Strings `grid` (kann rechteckig sein; Zeilenanzahl und Zeilenlaenge muessen nicht gleich sein) und ein Zielmuster `pattern` (dessen Laenge nicht mit den Rasterdimensionen uebereinstimmen muss) entgegennehmen.\n- Fuer jeden Treffer eine Liste von Tupeln `(row, col, direction_code)` zurueckgeben, wobei `row` der Zeilenindex und `col` der Spaltenindex des ersten Zeichens ist.\n- Eine leere Liste `[]` zurueckgeben, wenn `grid` oder `pattern` leer ist.",
+   "fr": "Écris une fonction qui recherche toutes les occurrences d'un motif dans une grille 2D de caractères dans les 8 directions cardinales et diagonales.\n\nLes directions et leurs codes `(drow, dcol)` sont :\n- (0, 1) -> \"H\" (Horizontal droite)\n- (0, -1) -> \"H-\" (Horizontal gauche)\n- (1, 0) -> \"V\" (Vertical bas)\n- (-1, 0) -> \"V-\" (Vertical haut)\n- (1, 1) -> \"D1\" (Diagonale bas-droite)\n- (-1, -1) -> \"D1-\" (Diagonale haut-gauche)\n- (1, -1) -> \"D2\" (Diagonale bas-gauche)\n- (-1, 1) -> \"D2-\" (Diagonale haut-droite)\n\nLa fonction doit :\n- Prendre une grille de chaînes `grid` (qui peut être rectangulaire ; le nombre de lignes et la longueur des lignes ne sont pas nécessairement égaux) et une chaîne cible `pattern` (dont la longueur n'a pas besoin de correspondre aux dimensions de la grille).\n- Renvoyer une liste de tuples `(row, col, direction_code)` pour chaque correspondance, où `row` est l'indice de ligne et `col` est l'indice de colonne du premier caractère.\n- Renvoyer une liste vide `[]` si `grid` ou `pattern` est vide.",
+   "es": "Escribe una función que busque todas las ocurrencias de un patrón dentro de una cuadrícula 2D de caracteres en las 8 direcciones cardinales y diagonales.\n\nLas direcciones y sus códigos `(drow, dcol)` son:\n- (0, 1) -> \"H\" (Horizontal derecha)\n- (0, -1) -> \"H-\" (Horizontal izquierda)\n- (1, 0) -> \"V\" (Vertical abajo)\n- (-1, 0) -> \"V-\" (Vertical arriba)\n- (1, 1) -> \"D1\" (Diagonal abajo-derecha)\n- (-1, -1) -> \"D1-\" (Diagonal arriba-izquierda)\n- (1, -1) -> \"D2\" (Diagonal abajo-izquierda)\n- (-1, 1) -> \"D2-\" (Diagonal arriba-derecha)\n\nLa función debe:\n- Recibir una cuadrícula de cadenas `grid` (puede ser rectangular; la cantidad de filas y la longitud de cada fila no tienen que coincidir) y una cadena objetivo `pattern` (cuya longitud no tiene que coincidir con las dimensiones de la cuadrícula).\n- Devolver una lista de tuplas `(row, col, direction_code)` por cada coincidencia, donde `row` es el índice de fila y `col` el índice de columna del primer carácter.\n- Devolver una lista vacía `[]` si `grid` o `pattern` están vacíos.",
+   "it": "Scrivi una funzione che cerchi tutte le occorrenze di un pattern all'interno di una griglia 2D di caratteri in tutte le 8 direzioni cardinali e diagonali.\n\nLe direzioni e i loro codici `(drow, dcol)` sono:\n- (0, 1) -> \"H\" (Orizzontale destra)\n- (0, -1) -> \"H-\" (Orizzontale sinistra)\n- (1, 0) -> \"V\" (Verticale giù)\n- (-1, 0) -> \"V-\" (Verticale su)\n- (1, 1) -> \"D1\" (Diagonale giù-destra)\n- (-1, -1) -> \"D1-\" (Diagonale su-sinistra)\n- (1, -1) -> \"D2\" (Diagonale giù-sinistra)\n- (-1, 1) -> \"D2-\" (Diagonale su-destra)\n\nLa funzione deve:\n- Ricevere una griglia di stringhe `grid` (può essere rettangolare; numero di righe e lunghezza delle righe non devono coincidere) e una stringa `pattern` (la cui lunghezza non deve coincidere con le dimensioni della griglia).\n- Restituire una lista di tuple `(row, col, direction_code)` per ogni corrispondenza, dove `row` è l'indice di riga e `col` è l'indice di colonna del primo carattere.\n- Restituire una lista vuota `[]` se `grid` o `pattern` è vuoto.",
+   "ru": "Напишите функцию, которая ищет все вхождения целевого шаблона в двумерной сетке символов во всех 8 основных и диагональных направлениях.\n\nНаправления и их коды `(drow, dcol)`:\n- (0, 1) -> \"H\" (Горизонтально вправо)\n- (0, -1) -> \"H-\" (Горизонтально влево)\n- (1, 0) -> \"V\" (Вертикально вниз)\n- (-1, 0) -> \"V-\" (Вертикально вверх)\n- (1, 1) -> \"D1\" (По диагонали вниз-вправо)\n- (-1, -1) -> \"D1-\" (По диагонали вверх-влево)\n- (1, -1) -> \"D2\" (По диагонали вниз-влево)\n- (-1, 1) -> \"D2-\" (По диагонали вверх-вправо)\n\nФункция должна:\n- Принимать сетку строк `grid` (может быть прямоугольной; количество строк и длина строк не обязаны совпадать) и строку `pattern` (длина которой не обязана совпадать с размерами сетки).\n- Возвращать список кортежей `(row, col, direction_code)` для каждого совпадения, где `row` - индекс строки, а `col` - индекс столбца первого символа.\n- Возвращать пустой список `[]`, если `grid` или `pattern` пусты.",
+   "tr": "2D karakter ızgarasında bir hedef desenin tüm eşleşmelerini 8 ana ve çapraz yönde arayan bir fonksiyon yazın.\n\nYönler ve `(drow, dcol)` kodları:\n- (0, 1) -> \"H\" (Yatay sağa)\n- (0, -1) -> \"H-\" (Yatay sola)\n- (1, 0) -> \"V\" (Dikey aşağı)\n- (-1, 0) -> \"V-\" (Dikey yukarı)\n- (1, 1) -> \"D1\" (Çapraz aşağı-sağ)\n- (-1, -1) -> \"D1-\" (Çapraz yukarı-sol)\n- (1, -1) -> \"D2\" (Çapraz aşağı-sol)\n- (-1, 1) -> \"D2-\" (Çapraz yukarı-sağ)\n\nFonksiyon şunları yapmalıdır:\n- Bir metin ızgarası `grid` (dikdörtgen olabilir; satır sayısı ve satır uzunluğu eşit olmak zorunda değildir) ve bir hedef metin `pattern` (uzunluğu ızgara boyutlarına eşit olmak zorunda değildir) almalıdır.\n- Her eşleşme için ilk karakterin satır indeksi `row` ve sütun indeksi `col` olacak şekilde `(row, col, direction_code)` demetlerinden oluşan bir liste döndürmelidir.\n- `grid` veya `pattern` boşsa boş bir liste `[]` döndürmelidir.",
+   "zh": "编写一个函数，在二维字符网格中沿全部 8 个主方向和对角线方向搜索目标模式的所有出现位置。\n\n各方向及其 `(drow, dcol)` 代码如下：\n- (0, 1) -> \"H\"（水平向右）\n- (0, -1) -> \"H-\"（水平向左）\n- (1, 0) -> \"V\"（垂直向下）\n- (-1, 0) -> \"V-\"（垂直向上）\n- (1, 1) -> \"D1\"（对角线右下）\n- (-1, -1) -> \"D1-\"（对角线左上）\n- (1, -1) -> \"D2\"（对角线左下）\n- (-1, 1) -> \"D2-\"（对角线右上）\n\n函数要求：\n- 接收字符串网格 `grid`（可以是矩形，行数与每行长度不必相等）和目标字符串 `pattern`（长度不必与网格尺寸一致）。\n- 为每个匹配项返回 `(row, col, direction_code)` 元组列表，其中 `row` 为首字符的行索引，`col` 为首字符的列索引。\n- 如果 `grid` 或 `pattern` 为空，返回空列表 `[]`。",
+   "ar": "اكتب دالة تبحث عن جميع مواضع ظهور نمط نصي مستهدف داخل شبكة أحرف ثنائية الأبعاد في جميع الاتجاهات الثمانية الأساسية والقطرية.\n\nالاتجاهات ورموزها `(drow, dcol)` هي:\n- (0, 1) -> \"H\" (أفقي لليمين)\n- (0, -1) -> \"H-\" (أفقي لليسار)\n- (1, 0) -> \"V\" (عمودي للأسفل)\n- (-1, 0) -> \"V-\" (عمودي للأعلى)\n- (1, 1) -> \"D1\" (قطري للأسفل واليمين)\n- (-1, -1) -> \"D1-\" (قطري للأعلى واليسار)\n- (1, -1) -> \"D2\" (قطري للأسفل واليسار)\n- (-1, 1) -> \"D2-\" (قطري للأعلى واليمين)\n\nيجب على الدالة:\n- استقبال شبكة من السلاسل النصية `grid` (قد تكون مستطيلة؛ لا يُشترط تساوي عدد الصفوف مع طول كل صف) وسلسلة مستهدفة `pattern` (لا يُشترط تساوي طولها مع أبعاد الشبكة).\n- إرجاع قائمة من الصفوف `(row, col, direction_code)` لكل تطابق، حيث `row` هو فهرس الصف و`col` هو فهرس العمود للحرف الأول.\n- إرجاع قائمة فارغة `[]` إذا كانت `grid` أو `pattern` فارغة."
+  },
+  "signature": "def prism_detector(grid: list[str], pattern: str):",
+  "examples": [
+   {
+    "input": "prism_detector([\"CAT\", \"A..\", \"T..\"], \"CAT\")",
+    "output": "[(0, 0, \"H\"), (0, 0, \"V\")]"
+   },
+   {
+    "input": "prism_detector([\"HELLO\", \"WORLD\"], \"LO\")",
+    "output": "[(0, 2, \"D2\"), (0, 3, \"H\"), (1, 3, \"D2-\")]"
+   },
+   {
+    "input": "prism_detector([], \"CAT\")",
+    "output": "[]"
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "level": 3,
+  "difficulty": "hard",
+  "name": "py_word_ladder",
+  "file": "py_word_ladder.py",
+  "description": {
+   "en": "Write a function that computes the length of the shortest transformation sequence from a `start` word to an `end` word using a dictionary list of allowed words `sentence`.\n\nEach transformation step must change exactly one single character. All intermediate words must exist in `sentence`.\n\nThe function should:\n- Return the total number of words in the shortest ladder (including `start` and `end`).\n- Return 0 if no transformation sequence is possible.",
+   "de": "Schreibe eine Funktion, die die Länge der kürzesten Transformationssequenz von einem Startwort zu einem Zielwort berechnet.\n\n- Gibt die Anzahl der Wörter im kürzesten Pfad zurück.\n- Gibt 0 zurück, wenn keine Transformation möglich ist.",
+   "fr": "Écris une fonction qui calcule la longueur de la séquence de transformation la plus courte d'un mot de départ à un mot de fin.\n\n- Renvoie le nombre de mots dans l'échelle la plus courte.\n- Renvoie 0 si aucune transformation n'est possible.",
+   "es": "Escribe una función que calcule la longitud de la secuencia de transformación más corta de una palabra inicial a una final.\n\n- Devuelve el número de palabras de la escala más corta.\n- Devuelve 0 si no es posible ninguna transformación.",
+   "it": "Scrivi una funzione che calcoli la lunghezza della sequenza di trasformazione più breve da una parola iniziale a una finale.\n\n- Restituisce il numero di parole nella scala più breve.\n- Restituisce 0 se non è possibile alcuna trasformazione.",
+   "ru": "Напишите функцию, которая вычисляет длину кратчайшей последовательности трансформации от начального слова к конечному.\n\n- Возвращает количество слов в кратчайшей цепочке.\n- Возвращает 0, если трансформация невозможна.",
+   "tr": "Başlangıç kelimesinden hedef kelimeye en kısa dönüştürme dizisinin uzunluğunu hesaplayan fonksiyon yazın.\n\n- En kısa merdivendeki kelime sayısını döndürür.\n- Dönüştürme mümkün değilse 0 döndürür.",
+   "zh": "编写一个函数，计算从起始单词到目标单词的最短转换序列长度。\n\n- 返回最短单词接龙中的单词总数。\n- 如果无法转换则返回 0。",
+   "ar": "اكتب دالة تحسب طول أقصر تسلسل تحويل من كلمة البداية إلى كلمة النهاية.\n\n- تُرجع عدد الكلمات في أقصر مسار تحويل.\n- تُرجع 0 إذا لم يكن هناك تحويل ممكن."
+  },
+  "signature": "def word_ladder(start: str, end: str, sentence: list[str]) -> int:",
+  "examples": [
+   {
+    "input": "word_ladder(\"hit\", \"cog\", [\"hot\", \"dot\", \"dog\", \"lot\", \"log\", \"cog\"])",
+    "output": "5"
+   },
+   {
+    "input": "word_ladder(\"hit\", \"cog\", [\"hot\", \"dot\", \"dog\", \"lot\", \"log\"])",
+    "output": "0"
+   }
+  ]
+ }
+]

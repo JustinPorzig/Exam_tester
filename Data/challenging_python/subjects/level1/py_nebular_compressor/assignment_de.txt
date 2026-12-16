@@ -1,0 +1,24 @@
+Assignment name  : py_nebular_compressor
+Expected files   : py_nebular_compressor.py
+--------------------------------------------------------------------------------
+Schreiben Sie eine Funktion, die eine Zeichenkette mittels Lauflängenkodierung (RLE) komprimiert oder dekomprimiert.
+
+Das Argument `action` muss `"compress"` oder `"decompress"` sein, und `data` ist die zu verarbeitende Zeichenkette:
+- Geben Sie `"Error"` zurück, wenn `action` weder `"compress"` noch `"decompress"` ist.
+- Geben Sie `""` zurück, wenn `data` eine leere Zeichenkette ist.
+- Beim Komprimieren werden aufeinanderfolgende gleiche Zeichen durch das Zeichen gefolgt von ihrer Anzahl ersetzt (bei Anzahl 1 entfällt die Zahl).
+- Die Komprimierung gruppiert maximal 9 Zeichen pro Block (z. B. wird `"aaaaaaaaaaaaa"` zu `"a9a4"`).
+- Beim Dekomprimieren werden die komprimierten Blöcke wieder in die ursprüngliche Zeichenkette umgewandelt.
+
+Funktions-Signatur:
+def py_nebular_compressor(action: str, data: str) -> str:
+
+Beispiele:
+  py_nebular_compressor("compress", "abc")  ->  "abc"
+  py_nebular_compressor("compress", "aabcccccaaa")  ->  "a2bc5a3"
+  py_nebular_compressor("compress", "aaaaaaaaaaaaa")  ->  "a9a4"
+  py_nebular_compressor("decompress", "a2bc5a3")  ->  "aabcccccaaa"
+  py_nebular_compressor("decompress", "a9a4")  ->  "aaaaaaaaaaaaa"
+  py_nebular_compressor("compress", "")  ->  ""
+  py_nebular_compressor("decompress", "")  ->  ""
+  py_nebular_compressor("invalid", "abc")  ->  "Error"

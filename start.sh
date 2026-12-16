@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # =========================================================================
-# start.sh – Exam-Suite Launcher: Auswahlmenue für alle drei Exame.
+# start.sh – Exam-Suite Launcher: Auswahlmenue für alle fünf Exame.
 #
 #   ./start.sh           → interaktives Auswahlmenue
-#   ./start.sh 1|2|3     → Prüfung direkt starten (1=C, 2=Py Basic, 3=Py Medium)
+#   ./start.sh 1|2|3|4|5 → Prüfung direkt starten (1=C, 2=Py Basic, 3=Py Medium,
+#                           4=Challenging Python, 5=In Depth Python)
 #   ./start.sh verify    → Test-Suiten aller Exame fahren (make verify)
 #   ./start.sh --list    → alle Subject-Pools pro Level anzeigen
 #
@@ -19,7 +20,6 @@
 #   EXAM_FORCE_LEVELn=<subject-name> (nur wenn das Subject existiert),
 #   EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Default pro Exam:
 #   <repo>/WORK/<exam> – wird von start.sh gesetzt)
-# Aufgabensprache: Beim Start wird interaktiv nach DE/EN gefragt – nur "d"/"D"
 #   bzw. "e"/"E" werden akzeptiert, alles andere erzeugt einen Fehler + erneute
 #   Frage. Enter/EOF (kein Terminal) = Standard EN. Ist EXAM_LANG bereits gesetzt
 #   (z. B. `EXAM_LANG=en ./start.sh`), entfällt die Frage; ungültige Werte
@@ -31,6 +31,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 C_DIR="$HERE/Data/c_exam"
 PYB_DIR="$HERE/Data/python_basic"
 PYM_DIR="$HERE/Data/python_medium"
+CHP_DIR="$HERE/Data/challenging_python"
+INP_DIR="$HERE/Data/indepth_python"
 
 # ---- Persistente Einstellungen (optional) ----------------------------------
 # ~/.config/exam-tester/config im Shell-Style KEY=VALUE. Übernommen wird nur,
@@ -86,25 +88,29 @@ esac
 export EXAM_LANG
 
 menu() {
-    local l_title l_1 l_2 l_3 l_4 l_5 l_0 l_timer l_lang l_choice
+    local l_title l_1 l_2 l_3 l_4 l_5 l_6 l_7 l_0 l_timer l_lang l_choice
     if [ "${EXAM_LANG}" = "en" ]; then
         l_title="  EXAM SUITE – Please choose an exam:"
-        l_1="   1) C Exam         – 4 levels, C pool      (38 subjects)"
-        l_2="   2) Python Basic   – 6 levels, Python pool (14 subjects)"
-        l_3="   3) Python Medium  – 4 levels, Python pool (7 subjects)"
-        l_4="   4) Run all exam test suites (verify)"
-        l_5="   5) List subject pools per level (--list)"
+        l_1="   1) C Exam             – 4 levels, C pool      (38 subjects)"
+        l_2="   2) Python Basic       – 6 levels, Python pool (14 subjects)"
+        l_3="   3) Python Medium      – 4 levels, Python pool (7 subjects)"
+        l_4="   4) Challenging Python – 3 levels, Python pool (8 subjects)"
+        l_5="   5) In Depth Python    – 2 levels, Python pool (9 subjects)"
+        l_6="   6) Run all exam test suites (verify)"
+        l_7="   7) List subject pools per level (--list)"
         l_0="   0) Quit"
         l_timer="  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])"
         l_lang="  (Assignment language: ${EXAM_LANG} – change: EXAM_LANG=en|de ./start.sh)"
         l_choice="  Choice: "
     else
         l_title="  EXAM SUITE – Bitte Prüfung wählen:"
-        l_1="   1) C Exam         – 4 Level, C-Pool      (38 Subjects)"
-        l_2="   2) Python Basic   – 6 Level, Python-Pool (14 Subjects)"
-        l_3="   3) Python Medium  – 4 Level, Python-Pool (7 Subjects)"
-        l_4="   4) Test-Suiten aller Exame prüfen (verify)"
-        l_5="   5) Subject-Pools pro Level anzeigen (--list)"
+        l_1="   1) C Exam             – 4 Level, C-Pool      (38 Subjects)"
+        l_2="   2) Python Basic       – 6 Level, Python-Pool (14 Subjects)"
+        l_3="   3) Python Medium      – 4 Level, Python-Pool (7 Subjects)"
+        l_4="   4) Challenging Python – 3 Level, Python-Pool (8 Subjects)"
+        l_5="   5) In Depth Python    – 2 Level, Python-Pool (9 Subjects)"
+        l_6="   6) Test-Suiten aller Exame prüfen (verify)"
+        l_7="   7) Subject-Pools pro Level anzeigen (--list)"
         l_0="   0) Beenden"
         l_timer="  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])"
         l_lang="  (Aufgabensprache: ${EXAM_LANG} – wechseln: EXAM_LANG=en|de ./start.sh)"
@@ -119,6 +125,8 @@ menu() {
     echo "${l_3}"
     echo "${l_4}"
     echo "${l_5}"
+    echo "${l_6}"
+    echo "${l_7}"
     echo "${l_0}"
     echo "------------------------------------------------------------"
     echo "${l_timer}"
@@ -149,7 +157,7 @@ start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
             gcc -Wall -Wextra -Werror -O2 -o tester/exam tester/exam.c || return 1
             ./tester/exam "$PWD"
             ;;
-        python_basic|python_medium)
+        python_basic|python_medium|challenging_python|indepth_python)
             command -v python3 >/dev/null 2>&1 || { echo "$T_PY" >&2; return 1; }
             python3 tester/exam.py "$PWD"
             ;;
@@ -158,7 +166,7 @@ start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
 }
 
 verify_all() {
-    for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR"; do
+    for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR" "$CHP_DIR" "$INP_DIR"; do
         echo ""
         echo "=== Test-Suite: $(basename "$d")"
         ( cd "$d" && ./run_tests.sh ) | tail -1
@@ -172,7 +180,7 @@ list_subjects() {
     else
         echo "Subject-Pools (Level → Subjects):"
     fi
-    for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR"; do
+    for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR" "$CHP_DIR" "$INP_DIR"; do
         echo ""
         echo "=== $(basename "$d")"
         for lv in "$d"/subjects/level*/; do
@@ -221,14 +229,16 @@ case "$arg" in
     1) start_exam "$C_DIR"; exit $? ;;
     2) start_exam "$PYB_DIR"; exit $? ;;
     3) start_exam "$PYM_DIR"; exit $? ;;
+    4) start_exam "$CHP_DIR"; exit $? ;;
+    5) start_exam "$INP_DIR"; exit $? ;;
     verify) verify_all; exit 0 ;;
     --list|-l|list) list_subjects; exit 0 ;;
     "") ;;
     *)
         if [ "${EXAM_LANG}" = "en" ]; then
-            echo "Unknown option: $arg (expected: 1, 2, 3, verify, --list)" >&2
+            echo "Unknown option: $arg (expected: 1-5, verify, --list)" >&2
         else
-            echo "Unbekannte Option: $arg (erwartet: 1, 2, 3, verify, --list)" >&2
+            echo "Unbekannte Option: $arg (erwartet: 1-5, verify, --list)" >&2
         fi
         exit 2
         ;;
@@ -249,8 +259,10 @@ while true; do
         1) trap _int_noop INT; start_exam "$C_DIR"; trap _int_handler INT ;;
         2) trap _int_noop INT; start_exam "$PYB_DIR"; trap _int_handler INT ;;
         3) trap _int_noop INT; start_exam "$PYM_DIR"; trap _int_handler INT ;;
-        4) verify_all ;;
-        5) list_subjects ;;
+        4) trap _int_noop INT; start_exam "$CHP_DIR"; trap _int_handler INT ;;
+        5) trap _int_noop INT; start_exam "$INP_DIR"; trap _int_handler INT ;;
+        6) verify_all ;;
+        7) list_subjects ;;
         0|q|Q) break ;;
         *)
             if [ "${EXAM_LANG}" = "en" ]; then

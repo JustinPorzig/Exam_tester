@@ -2,11 +2,11 @@
 
 # 🎓 Exam Suite
 
-### Three self-contained 42-exam-style simulators — C · Python Basic · Python Medium
+### Five self-contained 42-exam-style simulators — C · Python Basic · Python Medium · Challenging Python · In Depth Python
 
 [![Modeled after](https://img.shields.io/badge/modeled%20after-42exam.net-2c3e50?style=flat-square)](https://42exam.net)
 ![C exam](https://img.shields.io/badge/C%20exam-38%20subjects-00599C?style=flat-square)
-![Python](https://img.shields.io/badge/Python-14%20%2B%207%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-38%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-lightgrey?style=flat-square)
 ![Score](https://img.shields.io/badge/total%20score-always%20100-brightgreen?style=flat-square)
@@ -15,8 +15,8 @@
 
 > **Every exam is fully standalone** — copy `Data/<exam>/` somewhere else and it
 > keeps working on its own. The suite is modeled after the exam ranks of
-> [42exam.net](https://42exam.net): the C pool, the Python Basic pool and the
-> Python Medium pool.
+> [42exam.net](https://42exam.net): the C pool, the Python Basic pool, the
+> Python Medium pool, the Challenging Python pool and the In Depth Python pool.
 
 ## 📚 What's inside
 
@@ -25,10 +25,13 @@
 | **C Exam** (`Data/c_exam/`) | 4 | 4 × 25 = **100** | **38** | `./start.sh 1` |
 | **Python Basic Exam** (`Data/python_basic/`) | 6 | 4 × 17 + 2 × 16 = **100** | **14** | `./start.sh 2` |
 | **Python Medium Exam** (`Data/python_medium/`) | 4 | 4 × 25 = **100** | **7** | `./start.sh 3` |
+| **Challenging Python** (`Data/challenging_python/`) | 3 | 2 × 34 + 1 × 32 = **100** | **8** | `./start.sh 4` |
+| **In Depth Python** (`Data/indepth_python/`) | 2 | 2 × 50 = **100** | **9** | `./start.sh 5` |
 
 One entry point for everything: [`start.sh`](start.sh) — menu, direct start, verify.
 The per-exam `Makefile`s inside `Data/<exam>/` and the root `Makefile` are just
-conveniences (`make c` / `make pybasic` / `make pymedium` / `make verify` / `make clean`).
+conveniences (`make c` / `make pybasic` / `make pymedium` / `make challenging` /
+`make indepth` / `make verify` / `make clean`).
 
 ## 🧩 Subject pools
 
@@ -70,6 +73,27 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make verify` / `mak
 
 </details>
 
+<details>
+<summary>🐍 Challenging Python — 8 subjects (3 levels)</summary>
+
+| Level | Subjects |
+|-------|----------|
+| 1 | py_compress_decompress, py_graph_cycle_detector, py_nebular_compressor, py_room_scheduler |
+| 2 | py_island_matrix_counter, py_prism_detector |
+| 3 | py_spiral_matrix, py_word_ladder |
+
+</details>
+
+<details>
+<summary>🐍 In Depth Python — 9 subjects (2 levels)</summary>
+
+| Level | Subjects |
+|-------|----------|
+| 1 | pack_strings, prefix_dictionary, redundant_link, task_order, trie_autocomplete |
+| 2 | bridge_finder, cache_keeper, min_heap, union_find_system |
+
+</details>
+
 ## ✨ Features
 
 - 🎲 **Random question per level** — levels unlock sequentially
@@ -107,7 +131,7 @@ cd Exam_tester
 
 > Prefer a ZIP? *Code → Download ZIP* works just as well — unpack and run `./start.sh`.
 
-The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./start.sh verify`:
+The launcher menu — or start an exam directly with `./start.sh 1..5` / `./start.sh verify`:
 
 ```text
   Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e): e
@@ -115,11 +139,13 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
 ============================================================
   EXAM SUITE – Bitte Prüfung wählen:
 ============================================================
-   1) C Exam         – 4 Level, C-Pool      (38 Subjects)
-   2) Python Basic   – 6 Level, Python-Pool (14 Subjects)
-   3) Python Medium  – 4 Level, Python-Pool (7 Subjects)
-   4) Test-Suiten aller Exame prüfen (verify)
-   5) Subject-Pools pro Level anzeigen (--list)
+   1) C Exam             – 4 Level, C-Pool      (38 Subjects)
+   2) Python Basic       – 6 Level, Python-Pool (14 Subjects)
+   3) Python Medium      – 4 Level, Python-Pool (7 Subjects)
+   4) Challenging Python – 3 Level, Python-Pool (8 Subjects)
+   5) In Depth Python    – 2 Level, Python-Pool (9 Subjects)
+   6) Test-Suiten aller Exame prüfen (verify)
+   7) Subject-Pools pro Level anzeigen (--list)
    0) Beenden
 ------------------------------------------------------------
   (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])
@@ -128,7 +154,7 @@ The launcher menu — or start an exam directly with `./start.sh 1|2|3` / `./sta
   Auswahl:
 ```
 
-Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` verify all three · `5` list subject pools · `0`/`q` quit.
+Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` Challenging Python · `5` In Depth Python · `6` verify all five · `7` list subject pools · `0`/`q` quit.
 
 ## 🖊 Wo schreibe ich? / Where do I write?
 
@@ -188,7 +214,7 @@ EXAM_LANG=en ./start.sh 1      # start the C exam directly, in English
 export EXAM_LANG=en && ./start.sh
 ```
 
-`start.sh` passes `EXAM_LANG` through to all three exams — the controllers read
+`start.sh` passes `EXAM_LANG` through to all five exams — the controllers read
 it directly (e.g. `EXAM_LANG=en ./start.sh 1` for the C exam in English).
 Note: the language choice also switches all **UI texts** — start-menu, exam
 banner/rules, grading lines (CORRECT/WRONG, TOTAL), the time-left display and
@@ -202,7 +228,7 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
                                         └──▶ FALSCH ✗ ──▶ retry (unlimited)
 ```
 
-1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1|2|3`).
+1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1..5`).
    The time left is shown in the level prompt (`[L1/4 ⏱02:59:26] >>>`).
 2. **Read** the assignment for level 1. It is shown in German or English — see
    **Switching the assignment language** above (default `en`; every subject ships
@@ -217,10 +243,11 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
    automatically when it expires.
 6. Your **result** is written to `state/result_<timestamp>.txt`.
 
-## 📏 Rules (identical for all three exams)
+## 📏 Rules (identical for all five exams)
 
 - **The total score is always 100 — no matter how many levels** you pass
-  (C: 4×25, Python Basic: 4×17+2×16, Python Medium: 4×25).
+  (C: 4×25, Python Basic: 4×17+2×16, Python Medium: 4×25,
+  Challenging Python: 2×34+1×32, In Depth Python: 2×50).
 - **Unlimited attempts per level** — the exam only continues on a correct answer;
   it never ends automatically after a single submission (not even on the last level).
 - 3-hour overall timer across all levels (`EXAM_TIME=<seconds>` to change), `q` = quit.
@@ -257,9 +284,11 @@ All variables are passed through by `start.sh` and work in every exam:
 ./start.sh verify
 ```
 
-This runs the test suite of all three exams against the reference solutions in
+This runs the test suite of all five exams against the reference solutions in
 `refs/`. Expected result: C → `PASS=38 FAIL=0 SKIP=0`, Python Basic →
-`PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`.
+`PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`,
+Challenging Python → `PASS=8 FAIL=0 SKIP=0`, In Depth Python →
+`PASS=9 FAIL=0 SKIP=0`.
 Per exam you can also run `make verify` (or `./run_tests.sh`) directly from
 inside `Data/<exam>/`.
 
@@ -271,7 +300,7 @@ inside `Data/<exam>/`.
 ```text
 Exam_tester/
 ├── start.sh                  # THE entry point (menu or direct args)
-├── Makefile                  # convenience: make c / pybasic / pymedium / verify / clean
+├── Makefile                  # convenience: make c / pybasic / pymedium / challenging / indepth / verify / clean
 ├── README.md                 # this file — the only README
 ├── LICENSE                   # MIT
 ├── .gitignore
@@ -283,15 +312,41 @@ Exam_tester/
 │   │   ├── refs/<name>.c    # reference solutions
 │   │   └── tester/          # exam controller (exam.c) + test library (testlib.h)
 │   ├── python_basic/         # Python Basic exam — same layout,
-│   └── python_medium/        # Python Medium exam — same layout
+│   ├── python_medium/        # Python Medium exam — same layout
+│   ├── challenging_python/   # Challenging Python exam — same layout
+│   └── indepth_python/       # In Depth Python exam — same layout
 │                             # (harness.py / exam.py / testlib.py instead)
+├── tools/                    # generator for the two new suites
+│   ├── gen_exams.py          # regenerates challenging+indepth from data/*.json
+│   ├── scrape_42exam.py      # re-scrapes subject data from 42exam.net
+│   ├── harness_extra.py      # hand-checked extra test cases per subject
+│   ├── data/rank05.json      # scraped snapshot (Rank 05, 8 subjects)
+│   ├── data/rank06.json      # scraped snapshot (Rank 06, 9 subjects)
+│   └── README.md             # regeneration instructions + limitations
 └── WORK/                     # candidate code per exam (created at runtime, git-ignored)
     ├── c_exam/levelN/<subject>/
     ├── python_basic/levelN/<subject>/
-    └── python_medium/levelN/<subject>/
+    ├── python_medium/levelN/<subject>/
+    ├── challenging_python/levelN/<subject>/
+    └── indepth_python/levelN/<subject>/
 ```
 
 </details>
+
+## 🛠 Regenerating the challenging/indepth suites
+
+The two newest suites are generated from scraped 42exam.net data
+(see [tools/README.md](tools/README.md)):
+
+```sh
+python3 tools/scrape_42exam.py   # optional: refresh data/rankNN.json
+python3 tools/gen_exams.py       # regenerate both suites (idempotent)
+make verify                      # sanity check afterwards
+```
+
+`refs/` (reference solutions) are hand-written and not generated; new
+subjects scraped from the site need a few manual entries first — details in
+`tools/README.md`.
 
 ## 📝 Notes
 

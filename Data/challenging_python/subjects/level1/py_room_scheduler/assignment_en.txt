@@ -1,0 +1,20 @@
+Assignment name  : py_room_scheduler
+Expected files   : py_room_scheduler.py
+--------------------------------------------------------------------------------
+Write a function that determines the minimum number of meeting rooms required to schedule a list of meeting time intervals without overlap, and assigns meetings to rooms.
+
+Each meeting is represented as a list of two integers `[start_time, end_time]`.
+
+The function should:
+- Sort meetings by start time and assign them to available rooms sequentially.
+- Return a dictionary containing:
+  - `"rooms_needed"`: the integer count of rooms required.
+  - `"room_assignments"`: a dictionary mapping each integer `room_id` (starting from `0`) to a list of scheduled meeting intervals (`list[list[int]]`) assigned to that room.
+- If the input list is empty, return `{"rooms_needed": 0, "room_assignments": {}}`.
+
+Function signature:
+def py_room_scheduler(meetings: list[list[int]]) -> dict[str, Any]:
+
+Examples:
+  py_room_scheduler([[0, 30], [5, 10], [15, 20]])  ->  {"rooms_needed": 2, "room_assignments": {0: [[0, 30]], 1: [[5, 10], [15, 20]]}}
+  py_room_scheduler([])  ->  {"rooms_needed": 0, "room_assignments": {}}

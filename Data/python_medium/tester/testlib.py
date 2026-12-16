@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testlib für die Exam-Harnesses (42exam.net Python-Pools, Rank 03/04).
+"""Testlib für die Exam-Harnesses (42exam.net Python-Pools, Rank 03–06).
 
 Jeder Harness wird als `python3 harness.py <kandidat.py>` aufgerufen und
 beendet mit Exit-Code 0 (alle Tests bestanden) bzw. 1 (Fehler). Der Harness
@@ -46,12 +46,15 @@ def resolve_func(mod, *names):
     sys.exit(1)
 
 
-def check(desc, got, expected):
+def check(desc, got, expected, sort_lists=False):
     """Vergleicht Ergebnis mit Erwartung – strikt: Wert UND Typ."""
     global _passed, _failed
     ok = False
     try:
-        ok = (got == expected) and (type(got) is type(expected))
+        if sort_lists and isinstance(got, list) and isinstance(expected, list):
+            ok = sorted(got) == sorted(expected)
+        else:
+            ok = (got == expected) and (type(got) is type(expected))
     except Exception:
         ok = False
     if ok:
@@ -85,6 +88,37 @@ def run_examples(func, func_name, examples):
         except Exception:
             exp_val = expected
         check(expr, got, exp_val)
+
+
+def run_examples_ns(examples, ns, sort_lists=False):
+    """Führt Auftrags-Beispiele mit benutzerdefiniertem Namensraum aus
+    (mehrere Funktionen oder Klassen). Beispiele mit ';' (Zuweisungen, z. B.
+    Klassentests) werden zeilenweise exec't, der letzte Teil per eval.
+    sort_lists=True vergleicht Listen ordnungsunabhängig."""
+    ns = dict(ns)
+    ns.setdefault("__builtins__", __builtins__)
+    for expr, expected in examples:
+        got = None
+        try:
+            got = eval(expr, ns)
+        except SyntaxError:
+            stmts = [s.strip() for s in expr.split(";") if s.strip()]
+            try:
+                for s in stmts[:-1]:
+                    exec(s, ns)
+                got = eval(stmts[-1], ns)
+            except Exception as e:
+                fail(f"{expr}  ->  {type(e).__name__}: {e}")
+                continue
+        except Exception as e:
+            fail(f"{expr}  ->  {type(e).__name__}: {e}")
+            continue
+        try:
+            exp_val = eval(expected, {"__builtins__": {}})
+        except Exception:
+            exp_val = expected
+        check(expr, got, exp_val, sort_lists=sort_lists)
+
 
 
 def report(name):
