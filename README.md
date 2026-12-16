@@ -6,7 +6,7 @@
 
 [![Modeled after](https://img.shields.io/badge/modeled%20after-42exam.net-2c3e50?style=flat-square)](https://42exam.net)
 ![C exam](https://img.shields.io/badge/C%20exam-38%20subjects-00599C?style=flat-square)
-![Python](https://img.shields.io/badge/Python-38%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-39%20subjects-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-lightgrey?style=flat-square)
 ![Score](https://img.shields.io/badge/total%20score-always%20100-brightgreen?style=flat-square)
@@ -25,7 +25,7 @@
 | **C Exam** (`Data/c_exam/`) | 4 | 4 × 25 = **100** | **38** | `./start.sh 1` |
 | **Python Basic Exam** (`Data/python_basic/`) | 6 | 4 × 17 + 2 × 16 = **100** | **14** | `./start.sh 2` |
 | **Python Medium Exam** (`Data/python_medium/`) | 4 | 4 × 25 = **100** | **7** | `./start.sh 3` |
-| **Challenging Python** (`Data/challenging_python/`) | 3 | 2 × 34 + 1 × 32 = **100** | **8** | `./start.sh 4` |
+| **Challenging Python** (`Data/challenging_python/`) | 3 | 2 × 34 + 1 × 32 = **100** | **9** | `./start.sh 4` |
 | **In Depth Python** (`Data/indepth_python/`) | 2 | 2 × 50 = **100** | **9** | `./start.sh 5` |
 
 One entry point for everything: [`start.sh`](start.sh) — menu, direct start, verify.
@@ -74,11 +74,11 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make challenging` /
 </details>
 
 <details>
-<summary>🐍 Challenging Python — 8 subjects (3 levels)</summary>
+<summary>🐍 Challenging Python — 9 subjects (3 levels)</summary>
 
 | Level | Subjects |
 |-------|----------|
-| 1 | py_compress_decompress, py_graph_cycle_detector, py_nebular_compressor, py_room_scheduler |
+| 1 | py_compress_decompress, py_graph_cycle_detector, py_nebular_compressor, py_room_scheduler, py_union_find_class |
 | 2 | py_island_matrix_counter, py_prism_detector |
 | 3 | py_spiral_matrix, py_word_ladder |
 
@@ -94,6 +94,21 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make challenging` /
 
 </details>
 
+## 📚 Study sheets / Lernmaterial
+
+`Docs/studysheets/` enthält Lernmaterial zu den vier Python-Pools: pro Pool ein
+`STUDYSHEET.md` (Delta-Übersicht der Built-ins, die das jeweilige Exam einführt)
+und ein `PYTHON_BUILTINS_INTERNALS.py` (Nach-implementierungen der relevanten
+Built-ins). Quelle: Study-Sheets aus dem öffentlichen Repo
+[Telal/Exam-42](https://codeberg.org/Telal/Exam-42)
+(codeberg.org/Telal/Exam-42), mit Quellenangabe übernommen — siehe
+[Docs/studysheets/README.md](Docs/studysheets/README.md). Sie sind **nicht**
+Bestandteil einer Bewertung.
+
+Die Bewertung ist **stil-agnostisch**: Die Harnesses prüfen Verhalten, nicht
+Code-Form — jede Schreibweise, die die Tests besteht, bekommt volle Punkte
+(kein Source-Scanning, keine erzwungenen Idiome).
+
 ## ✨ Features
 
 - 🎲 **Random question per level** — levels unlock sequentially
@@ -106,7 +121,7 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make challenging` /
 - 📁 **Central candidate folder** — all candidate code lives in `<repo>/WORK/<exam>/` (created at runtime, one folder per exam)
 - 📝 **Edit in a second terminal or VS Code** — the exam prints the exact file path and command per level
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
-- ✅ **Built-in self-check** — `./start.sh verify` runs all 59 reference test suites
+- ✅ **Built-in self-check** — `./start.sh verify` runs all 77 reference test suites
 - 🧪 **Prototype prefill** — function-type subjects start with the function signature from the assignment as line 1 of your file (program-type subjects start empty)
 - 📚 **Candidate-written list headers** — the `ft_list*` subjects expect you to write `ft_list.h` yourself (empty placeholder is created; `sort_list` uses the tester-provided `list.h`)
 - ⚖️ **Weighted C selection** — subjects with a `weight` file (≥1, default 1) are drawn more often in the C exam
@@ -142,7 +157,7 @@ The launcher menu — or start an exam directly with `./start.sh 1..5` / `./star
    1) C Exam             – 4 Level, C-Pool      (38 Subjects)
    2) Python Basic       – 6 Level, Python-Pool (14 Subjects)
    3) Python Medium      – 4 Level, Python-Pool (7 Subjects)
-   4) Challenging Python – 3 Level, Python-Pool (8 Subjects)
+   4) Challenging Python – 3 Level, Python-Pool (9 Subjects)
    5) In Depth Python    – 2 Level, Python-Pool (9 Subjects)
    6) Test-Suiten aller Exame prüfen (verify)
    7) Subject-Pools pro Level anzeigen (--list)
@@ -183,7 +198,7 @@ cd WORK/c_exam         # ← fixed folder; level sub-folders per level
 - **Persistent settings:** `~/.config/exam-tester/config` (KEY=VALUE, e.g.
   `EXAM_LANG=en`, `EXAM_TIME=10800`, `EXAM_CLEAR_SCREEN=0`). Environment
   variables always win over the file.
-- **Subject overview:** `./start.sh --list` (or menu option `5`) shows all
+- **Subject overview:** `./start.sh --list` (or menu option `7`) shows all
   pools per level.
 
 ## 🌍 Switching the language (DE/EN)
@@ -254,8 +269,9 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
 - All-or-nothing grading per question; every finished run saves a result file.
 - A new exam run automatically clears the previous attempt (the exam's folder
   under `WORK/`, `state/exam.state`, `state/result_*.txt`) — starts empty.
-- `EXAM_FORCE_LEVELn=<subject>` forces a specific subject (only accepted if it
-  exists) — useful for practicing or debugging a single exercise.
+- `EXAM_FORCE_LEVELn=<subject>` forces a specific subject — validated against
+  that level's subject pool; an unknown name prints a warning and falls back to
+  a random subject. Useful for practicing or debugging a single exercise.
 
 ## ⏱️ Time display
 
@@ -286,7 +302,7 @@ All variables are passed through by `start.sh` and work in every exam:
 This runs the test suite of all five exams against the reference solutions in
 `refs/`. Expected result: C → `PASS=38 FAIL=0 SKIP=0`, Python Basic →
 `PASS=14 FAIL=0 SKIP=0`, Python Medium → `PASS=7 FAIL=0 SKIP=0`,
-Challenging Python → `PASS=8 FAIL=0 SKIP=0`, In Depth Python →
+Challenging Python → `PASS=9 FAIL=0 SKIP=0`, In Depth Python →
 `PASS=9 FAIL=0 SKIP=0`.
 Per exam you can also run `make verify` (or `./run_tests.sh`) directly from
 inside `Data/<exam>/`.
@@ -300,7 +316,7 @@ inside `Data/<exam>/`.
 Exam_tester/
 ├── start.sh                  # THE entry point (menu or direct args)
 ├── Makefile                  # convenience: make c / pybasic / pymedium / challenging / indepth / verify / clean
-├── README.md                 # this file — the only README
+├── README.md                 # main documentation (see also tools/README.md, Docs/studysheets/)
 ├── LICENSE                   # MIT
 ├── .gitignore
 ├── Data/
@@ -315,11 +331,18 @@ Exam_tester/
 │   ├── challenging_python/   # Challenging Python exam — same layout
 │   └── indepth_python/       # In Depth Python exam — same layout
 │                             # (harness.py / exam.py / testlib.py instead)
+├── Docs/
+│   └── studysheets/          # learning material (peer study sheets, attributed)
+│       ├── README.md          # mapping: peer Exam-03..06 → our four Python pools
+│       ├── python_basic/      # STUDYSHEET.md + PYTHON_BUILTINS_INTERNALS.py
+│       ├── python_medium/     # ← peer Exam-04
+│       ├── challenging_python/ # ← peer Exam-05
+│       └── indepth_python/    # ← peer Exam-06
 ├── tools/                    # generator for the two new suites
 │   ├── gen_exams.py          # regenerates challenging+indepth from data/*.json
 │   ├── scrape_42exam.py      # re-scrapes subject data from 42exam.net
 │   ├── harness_extra.py      # hand-checked extra test cases per subject
-│   ├── data/rank05.json      # scraped snapshot (Rank 05, 8 subjects)
+│   ├── data/rank05.json      # scraped snapshot (Rank 05, 9 subjects)
 │   ├── data/rank06.json      # scraped snapshot (Rank 06, 9 subjects)
 │   └── README.md             # regeneration instructions + limitations
 └── WORK/                     # candidate code per exam (created at runtime, git-ignored)
@@ -358,6 +381,9 @@ subjects scraped from the site need a few manual entries first — details in
   German and English.
 - Each exam under `Data/` is fully self-contained (subjects, refs, tester,
   run_tests.sh, Makefile) — copy it anywhere and `./run_tests.sh` works.
+- **Style-agnostic grading** — harnesses test behaviour, not code shape:
+  alternative idioms, helper functions or completely different algorithms all
+  score, as long as they pass the tests.
 
 ## License
 

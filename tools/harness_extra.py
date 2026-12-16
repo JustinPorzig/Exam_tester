@@ -58,6 +58,22 @@ EXTRA = {
         '    testlib.check("leere liste → 0", func("hit", "cog", []), 0)',
         '    testlib.check("hit→cog minimal", func("hit", "cog", ["hot", "dot", "dog", "cog"]), 5)',
     ],
+    'py_union_find_class': [
+        # Konstruktor ohne Argumente (anders als Rank-06 union_find_system mit
+        # cls(n)). Die Seite markiert das Subject als unverified – der Rückgabe-
+        # typ von union ist offen (bool vs. None) und wird bewusst NICHT geprüft.
+        '    uf = cls()',
+        '    uf.union(1, 2)',
+        '    testlib.check("connected(1, 2) nach union → True", uf.connected(1, 2), True)',
+        '    testlib.check("connected(1, 3) ohne union → False", uf.connected(1, 3), False)',
+        '    uf.union(2, 3)',
+        '    testlib.check("transitiver Merge: connected(1, 3)", uf.connected(1, 3), True)',
+        '    testlib.check("selbst verbunden: connected(4, 4)", uf.connected(4, 4), True)',
+        '    testlib.check("ungesehenes Element getrennt: connected(1, 7)", uf.connected(1, 7), False)',
+        '    testlib.check("find gleich für verbundene Elemente", uf.find(1) == uf.find(3), True)',
+        '    testlib.check("find verschieden für getrennte Mengen", uf.find(1) != uf.find(7), True)',
+        '    testlib.check("find idempotent", uf.find(uf.find(1)) == uf.find(1), True)',
+    ],
     # ---------------- Rank 06: In Depth Python ----------------
     'pack_strings': [
         '    testlib.check("pack gibt str zurück", isinstance(fc(["a"]), str), True)',

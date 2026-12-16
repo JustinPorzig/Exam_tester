@@ -16,7 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEP = '-' * 80
 PYB = os.path.join(ROOT, 'Data', 'python_basic')
 
-CLASS_BASED = {'prefix_dictionary', 'cache_keeper', 'min_heap', 'union_find_system'}
+CLASS_BASED = {'prefix_dictionary', 'cache_keeper', 'min_heap', 'union_find_system',
+               'py_union_find_class'}
 SORT_OUT = {'py_prism_detector', 'bridge_finder', 'trie_autocomplete'}
 TWO_FUNC = {
     'py_compress_decompress': (['compress', 'compress_string'],
@@ -31,6 +32,7 @@ FUNC_NAMES = {
     'py_prism_detector': ['prism_detector', 'py_prism_detector'],
     'py_spiral_matrix': ['generate_spiral', 'py_spiral_matrix', 'spiral_matrix'],
     'py_word_ladder': ['word_ladder', 'py_word_ladder'],
+    'py_union_find_class': ['UnionFind', 'py_union_find_class'],
     'redundant_link': ['redundant_link'],
     'task_order': ['task_order'],
     'trie_autocomplete': ['trie_autocomplete'],

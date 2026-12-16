@@ -1,0 +1,22 @@
+Assignment name  : py_union_find_class
+Expected files   : py_union_find_class.py
+--------------------------------------------------------------------------------
+Implementiere eine Klasse `UnionFind` (Disjoint Set Union) mit Pythons `set()` / Disjoint-Set-Logik zur Verwaltung verbundener Komponenten mit drei Kernmethoden: `find`, `union` und `connected`.
+
+Hinweis: Die genauen Parameter und Rueckgabetypen (z. B. `__init__(self, ...)` und ob `union` `bool` oder `None` zurueckgibt) warten noch auf offizielle Bestaetigung.
+
+Kernmethoden:
+- `find(x)`: Gibt den Repraesentanten (Wurzel) der Menge mit `x` zurueck (Pfadkompression empfohlen).
+- `union(x, y)`: Fuehrt die Mengen von `x` und `y` zusammen.
+- `connected(x, y)`: Gibt `True` zurueck, wenn `x` und `y` zur selben Menge gehoeren, sonst `False`.
+
+Funktions-Signatur:
+class UnionFind:
+        def __init__(self, ...): ...
+        def find(self, x): ...
+        def union(self, x, y): ...
+        def connected(self, x, y) -> bool: ...
+
+Beispiele:
+  uf = UnionFind(); uf.union(1, 2); uf.connected(1, 2)  ->  True
+  uf = UnionFind(); uf.union(1, 2); uf.connected(1, 3)  ->  False

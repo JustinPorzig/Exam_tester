@@ -3,15 +3,15 @@ Expected files   : py_prism_detector.py
 --------------------------------------------------------------------------------
 Schreibe eine Funktion, die alle Vorkommen eines Zielmusters in einem 2D-Zeichenraster in allen 8 Himmels- und Diagonalrichtungen sucht.
 
-Die Richtungen und ihre `(drow, dcol)`-Codes sind:
-- (0, 1) -> "H" (Horizontal rechts)
-- (0, -1) -> "H-" (Horizontal links)
-- (1, 0) -> "V" (Vertikal nach unten)
-- (-1, 0) -> "V-" (Vertikal nach oben)
-- (1, 1) -> "D1" (Diagonal unten-rechts)
-- (-1, -1) -> "D1-" (Diagonal oben-links)
-- (1, -1) -> "D2" (Diagonal unten-links)
-- (-1, 1) -> "D2-" (Diagonal oben-rechts)
+Die Richtungen und ihre Codes sind:
+- `"H"`: Horizontal (links nach rechts)
+- `"H-"`: Horizontal (rechts nach links)
+- `"V"`: Vertikal (oben nach unten)
+- `"V-"`: Vertikal (unten nach oben)
+- `"D1"`: Diagonal (oben-links nach unten-rechts)
+- `"D1-"`: Diagonal (unten-rechts nach oben-links)
+- `"D2"`: Diagonal (oben-rechts nach unten-links)
+- `"D2-"`: Diagonal (unten-links nach oben-rechts)
 
 Die Funktion muss:
 - Ein Raster aus Strings `grid` (kann rechteckig sein; Zeilenanzahl und Zeilenlaenge muessen nicht gleich sein) und ein Zielmuster `pattern` (dessen Laenge nicht mit den Rasterdimensionen uebereinstimmen muss) entgegennehmen.

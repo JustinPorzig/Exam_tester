@@ -3,15 +3,15 @@ Expected files   : py_prism_detector.py
 --------------------------------------------------------------------------------
 Write a function that searches for all occurrences of a target word pattern within a 2D grid of characters in all 8 cardinal and diagonal directions.
 
-The directions and their `(drow, dcol)` codes are:
-- (0, 1) -> "H" (Horizontal right)
-- (0, -1) -> "H-" (Horizontal left)
-- (1, 0) -> "V" (Vertical down)
-- (-1, 0) -> "V-" (Vertical up)
-- (1, 1) -> "D1" (Diagonal down-right)
-- (-1, -1) -> "D1-" (Diagonal up-left)
-- (1, -1) -> "D2" (Diagonal down-left)
-- (-1, 1) -> "D2-" (Diagonal up-right)
+The directions and their codes are:
+- `"H"`: Horizontal (left to right)
+- `"H-"`: Horizontal (right to left)
+- `"V"`: Vertical (top to bottom)
+- `"V-"`: Vertical (bottom to top)
+- `"D1"`: Diagonal (top-left to bottom-right)
+- `"D1-"`: Diagonal (bottom-right to top-left)
+- `"D2"`: Diagonal (top-right to bottom-left)
+- `"D2-"`: Diagonal (bottom-left to top-right)
 
 The function should:
 - Take a grid of strings `grid` (which may be rectangular; row count and row length do not need to match) and a target string `pattern` (whose length does not need to match the grid dimensions).
