@@ -9,4 +9,4 @@ char-Array zurück, das du allozieren musst.
 
 Deine Funktion muss wie folgt deklariert sein:
 
-char*ft_itoa(int nbr);
+char *ft_itoa(int nbr);

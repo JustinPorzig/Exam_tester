@@ -7,4 +7,4 @@ Schreibe eine Funktion, die die Länge eines Strings zurückgibt.
 
 Deine Funktion muss wie folgt deklariert sein:
 
-intft_strlen(char *str);
+int ft_strlen(char *str);

@@ -11,5 +11,5 @@ Repliziere exakt das Verhalten der Funktion strspn
 
 Die Funktion sollte wie folgt prototypisiert sein:
 
-size_tft_strspn(const char *s, const char *accept);
+size_t ft_strspn(const char *s, const char *accept);
 ```

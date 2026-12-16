@@ -10,4 +10,4 @@ des Strings.
 
 Deine Funktion muss wie folgt deklariert sein:
 
-voidft_putstr(char *str);
+void ft_putstr(char *str);
