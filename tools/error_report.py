@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Error-Reports für die Exam-Suite – eine Report-Datei pro Exam-Typ.
+
+Datenquelle: Append-Only-Ereignis-Logs, die tester/exam.py (Python-Exame)
+und tester/exam.c (C-Prüfung) nach jedem Bewertungsversuch schreiben:
+
+    <repo>/state/analytics/c_events.tsv       – C-Prüfung (Rank 02)
+    <repo>/state/analytics/python_events.tsv – alle 4 Python-Prüfungen
+
+TSV-Spalten (tab-getrennt): epoch, suite, level, subject, result, reason
+  result = PASS | FAIL | TIMEOUT | EXAM_END
+  reason = Fehlergrund (z. B. die Test-Namen der Harness-Zeilen
+           "[FAIL] <name>: ..." bzw. "  FAIL : <desc>")
+
+Ausgabe – wird nach jeder Prüfung automatisch (start.sh) bzw. per
+`make reports` neu erzeugt:
+
+    <repo>/state/reports/c_exam_errors.md
+    <repo>/state/reports/python_errors.md
+
+Je mehr Prüfungen der Kandidat macht, desto ausführlicher werden die Reports:
+Alle Ereignisse bleiben dauerhaft erhalten. Reset = state/analytics/*.tsv
+löschen.
+
+Streak-Regel (derselbe Schwellwert in exam.py / exam.c / hier): Ein Subject,
+das MATURE_STREAK (10)-mal in Folge ohne Fehler richtig beantwortet wurde,
+erhält beim nächsten Exam-Start nur noch MATURE_FACTOR-faches (0.1)
+Auswahl-Gewicht – also about 10x seltener gestellt (gemeisterte Subjects
+tauchen seltener auf).
+"""
+import os
+import re
+import sys
+import time
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+MATURE_STREAK = 10   # Serien ohne Fehler -> Gewicht x MATURE_FACTOR
+MATURE_FACTOR = 0.1  # Auswahl-Gewicht für „seltener gestellte“ Subjects
+
+# (typ-key, ereignis-datei, report-titel, report-datei, spalte-suite?)
+TYPES = [
+    ("c_exam", "c_events.tsv", "C-Prüfung (Rank 02)",
+     "c_exam_errors.md", False),
+    ("python", "python_events.tsv", "Python-Prüfungen (alle 4 Python-Exame)",
+     "python_errors.md", True),
+]
+
+
+def read_events(path):
+    """Liest ein Ereignis-Log (append-only TSV) -> Liste von Tupeln.
+
+    Tuple: (epoch, suite, level, subject, result, reason). Eine fehlende
+    Datei ergibt einfach keine Ereignisse.
+    """
+    events = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) < 5:
+                    continue
+                reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
+                events.append((parts[0], parts[1], parts[2], parts[3],
+                               parts[4], reason))
+    except OSError:
+        pass
+    return events
+
+
+def _streaks(events):
+    """{(suite, subject): Serie} – aufeinanderfolgende PASS-Ereignisse am
+    Ende des Logs (chronologisch; FAIL/TIMEOUT setzt auf 0 zurück)."""
+    run = {}
+    for _ts, suite, _level, subject, result, _reason in events:
+        if result == "PASS":
+            run[(suite, subject)] = run.get((suite, subject), 0) + 1
+        elif result in ("FAIL", "TIMEOUT"):
+            run[(suite, subject)] = 0
+    return run
+
+
+def _score_avg(events):
+    """Durchschnittliche Punktzahl (%) aus EXAM_END-Ereignissen; None."""
+    vals = []
+    for _ts, _suite, _lvl, _subj, result, reason in events:
+        if result != "EXAM_END":
+            continue
+        m = re.search(r"score=(\d+)/(\d+)", reason)
+        if m and int(m.group(2)) > 0:
+            vals.append(int(m.group(1)) / int(m.group(2)))
+    if not vals:
+        return None
+    return 100.0 * sum(vals) / len(vals)
+
+
+def build_report(title, show_suite, events):
+    """Aggregiert Ereignisse -> Markdown-Report (String)."""
+    streaks = _streaks(events)
+    stats = {}  # (suite, subject) -> Dict
+    exam_ends = Counter()
+    for ts, suite, level, subject, result, reason in events:
+        if result == "EXAM_END":
+            exam_ends[suite] += 1
+            continue
+        st = stats.setdefault((suite, subject), {
+            "attempts": 0, "pass": 0, "fail": 0, "timeout": 0,
+            "levels": set(), "reasons": Counter(), "last": 0,
+        })
+        st["attempts"] += 1
+        st["levels"].add(level)
+        if result == "PASS":
+            st["pass"] += 1
+        elif result == "TIMEOUT":
+            st["timeout"] += 1
+        else:
+            st["fail"] += 1
+        for part in reason.split(" | "):
+            part = part.strip()
+            if part:
+                st["reasons"][part] += 1
+        st["last"] = max(st["last"], int(ts) if ts.isdigit() else 0)
+    avg = _score_avg(events)
+    n_att = sum(s["attempts"] for s in stats.values())
+    n_pass = sum(s["pass"] for s in stats.values())
+    n_fail = sum(s["fail"] for s in stats.values())
+    n_to = sum(s["timeout"] for s in stats.values())
+
+    out = []
+    out.append("# Error-Report – %s" % title)
+    out.append("")
+    out.append("> Automatisch erzeugt von `tools/error_report.py` – wird nach "
+               "jeder Prüfung aktualisiert.")
+    out.append("> Je mehr Prüfungen absolviert werden, desto ausführlicher wird "
+               "dieser Report (alle Ereignisse bleiben erhalten).")
+    out.append("")
+    out.append("- **Erzeugt**: %s" % time.strftime("%Y-%m-%d %H:%M:%S"))
+    out.append("- **Absolvierte Exame**: %d" % sum(exam_ends.values()))
+    out.append("- **Bewertungsversuche**: %d  (✓ %d richtig · ✗ %d falsch · "
+               "⏱ %d Timeout)" % (n_att, n_pass, n_fail, n_to))
+    if avg is not None:
+        out.append("- **Ø Punktzahl (abgeschlossene Exame)**: %.0f %%" % avg)
+    out.append("")
+    if not stats:
+        out.append("_Noch keine Daten – der Report füllt sich automatisch, "
+                   "sobald Prüfungen absolviert werden._")
+        out.append("")
+        return "\n".join(out)
+
+    out.append("## Subject-Übersicht (sortiert nach Fehlschlägen)")
+    out.append("")
+    if show_suite:
+        out.append("| Subject | Suite | Level | Versuche | ✓ | ✗ | ⏱ "
+                   "| Erfolgsquote | Serie | Hinweis |")
+        out.append("|---|---|---|---|---|---|---|---|---|---|")
+    else:
+        out.append("| Subject | Level | Versuche | ✓ | ✗ | ⏱ | "
+                   "Erfolgsquote | Serie | Hinweis |")
+        out.append("|---|---|---|---|---|---|---|---|---|")
+    rows = sorted(stats.items(),
+                  key=lambda kv: (-kv[1]["fail"], -kv[1]["attempts"], kv[0]))
+    for (suite, subject), st in rows:
+        att = st["attempts"]
+        rate = (100.0 * st["pass"] / att) if att else 0.0
+        ser = streaks.get((suite, subject), 0)
+        note = ("⚠️ Serie ≥ %d → wird seltener gestellt" % MATURE_STREAK
+                if ser >= MATURE_STREAK else "")
+        lvl = ",".join(sorted(st["levels"]))
+        if show_suite:
+            out.append("| %s | %s | %s | %d | %d | %d | %d | %.0f %% | %d | %s |"
+                       % (subject, suite, lvl, att, st["pass"], st["fail"],
+                          st["timeout"], rate, ser, note))
+        else:
+            out.append("| %s | %s | %d | %d | %d | %d | %.0f %% | %d | %s |"
+                       % (subject, lvl, att, st["pass"], st["fail"],
+                          st["timeout"], rate, ser, note))
+    out.append("")
+
+    out.append("## Details pro Subject")
+    out.append("")
+    for (suite, subject), st in rows:
+        ser = streaks.get((suite, subject), 0)
+        out.append("### %s" % subject)
+        out.append("")
+        out.append("- Suite: %s · Level: %s · Versuche: %d · ✓ %d · ✗ %d · "
+                   "⏱ %d · Serie: %d"
+                   % (suite, ",".join(sorted(st["levels"])), st["attempts"],
+                      st["pass"], st["fail"], st["timeout"], ser))
+        if st["last"]:
+            out.append("- Letzte Aktivität: %s"
+                       % time.strftime("%Y-%m-%d %H:%M:%S",
+                                       time.localtime(st["last"])))
+        if st["reasons"]:
+            out.append("- Häufige Fehler (Top %d):" % min(5, len(st["reasons"])))
+            for reason, cnt in st["reasons"].most_common(5):
+                out.append("  - %d× `%s`" % (cnt, reason[:120]))
+        out.append("")
+    return "\n".join(out)
+
+
+def main(argv=None):
+    """Erzeugt beide Reports; Rückgabe 0 bei Erfolg. --quiet: ohne Ausgabe."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    quiet = ("-q" in argv) or ("--quiet" in argv)
+    an = os.path.join(ROOT, "state", "analytics")
+    rep = os.path.join(ROOT, "state", "reports")
+    os.makedirs(rep, exist_ok=True)
+    written = 0
+    errors = 0
+    for _key, ev_file, title, rep_file, show_suite in TYPES:
+        events = read_events(os.path.join(an, ev_file))
+        text = build_report(title, show_suite, events)
+        path = os.path.join(rep, rep_file)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            written += 1
+        except OSError as exc:
+            errors += 1
+            sys.stderr.write("Fehler beim Schreiben von %s: %s\n" % (path, exc))
+    if not quiet:
+        print("Error-Reports: state/reports/c_exam_errors.md · "
+              "state/reports/python_errors.md (%d geschrieben, %d Fehler)"
+              % (written, errors))
+    return 0 if errors == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

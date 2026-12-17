@@ -9,6 +9,7 @@ Die beiden 42exam.net-Suiten `Data/challenging_python` (Rank 05) und
 | `data/rank05.json`, `data/rank06.json` | Gescrapter Snapshot (Stand 2026-12): Rank 05 = 9 Subjects, Rank 06 = 9 Subjects. |
 | `harness_extra.py` | Handgepflegte, zusätzlich geprüfte Testfälle pro Subject (wird in die generierten `harness.py` eingebaut). |
 | `gen_exams.py` | Erzeugt aus den JSONs + `harness_extra.py` die kompletten Suiten: `subjects/levelN/<name>/{assignment_en,assignment_de,type,candidate_file,harness.py}`, `tester/{exam.py,testlib.py}`, `run_tests.sh`, `Makefile`. Idempotent – mehrfach ausführbar. |
+| `error_report.py` | Verdichtet die Append-Only-Ereignis-Logs (`state/analytics/*.tsv`) zu den Error-Reports `state/reports/c_exam_errors.md` + `python_errors.md`. Wird nach jeder Prüfung von `start.sh` aufgerufen; manuell: `make reports`. |
 
 ## Regeneration
 
@@ -43,3 +44,30 @@ make verify
 - `gen_exams.py` patcht `Data/python_basic/tester/testlib.py` und
   `Data/python_medium/tester/testlib.py` (ergänzt `run_examples_ns` und
   `sort_lists` in `check()`); der Patch ist idempotent (Anker-Checks).
+- `Data/python_basic/tester/exam.py` ist die **einzige Quelle** für exam.py –
+  `gen_exams.py` spiegelt sie nach `python_medium` und kopiert sie an
+  `challenging_python`/`indepth_python`. Niemals die Kopien separat editieren.
+
+## Error-Reports & Streak-Gewichtung (Kandidaten-Analyse)
+
+Jeder Bewertungsversuch der fünf Prüfungen hängt eine Zeile an ein
+Append-Only-Ereignis-Log:
+
+- C-Prüfung → `<repo>/state/analytics/c_events.tsv`
+- alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.tsv`
+
+TSV-Spalten: `epoch, suite, level, subject, result, reason`
+(`result ∈ PASS|FAIL|TIMEOUT|EXAM_END`).
+
+`tools/error_report.py` verdichtet diese Logs zu zwei Markdown-Reports
+(`state/reports/c_exam_errors.md`, `state/reports/python_errors.md`) –
+wird nach jeder Prüfung automatisch aufgerufen (start.sh) bzw. manuell
+via `make reports`. Je mehr Prüfungen stattfinden, desto ausführlicher
+werden die Reports; Reset = `state/analytics/*.tsv` löschen.
+
+**Streak-Regel:** `MATURE_STREAK = 10`, `MATURE_FACTOR = 0.1` – ein Subject,
+das 10× in Folge ohne Fehler richtig beantwortet wurde, erhält beim nächsten
+Exam-Start nur noch 0.1-faches Auswahl-Gewicht (~10× seltener gestellt).
+Dieselben Werte stehen in `tools/error_report.py`,
+`Data/python_basic/tester/exam.py` (→ gespiegelt via `gen_exams.py`) und
+`Data/c_exam/tester/exam.c`.

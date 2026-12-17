@@ -17,6 +17,12 @@
  *          EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; start.sh
  *          setzt <repo>/WORK/<exam>, Fallback ohne Env: <root>/state/work)
  *          EXAM_GRADE_TIMEOUT=<sec> (Timeout je Bewertungslauf, Default 120)
+ *
+ * Fehler-Analyse: jedes Bewertungs-Ereignis hängt eine Zeile an
+ * <repo>/state/analytics/c_events.tsv an (append-only; Aggregator:
+ * tools/error_report.py → state/reports/c_exam_errors.md). Streak-Regel:
+ * ≥10× richtig in Folge ohne Fehler → Subject wird ~10× seltener
+ * gestellt (Auswahl-Gewicht × MATURE_FACTOR).
  * ========================================================================= */
 /* clock_gettime/CLOCK_MONOTONIC auch unter strikt -std=c99 verfügbar machen */
 #ifndef _POSIX_C_SOURCE
@@ -71,6 +77,11 @@ static int g_lang_en = 0;
  * Screen-Clear pro Level (ab Level 2). */
 static int g_color = 0;
 static int g_clear = 0;
+/* Fehler-Analyse (append-only Ereignis-Log) – siehe tools/error_report.py. */
+static char g_events_path[8192];
+static char g_suite[256];
+#define MATURE_STREAK 10   /* Serien ohne Fehler → Gewicht × MATURE_FACTOR */
+#define MATURE_FACTOR 0.1  /* Auswahl-Gewicht für gemeisterte Subjects */
 
 static double mono_now(void)
 {
@@ -214,6 +225,138 @@ static int read_weight(const char *path)
         w = 1;
     fclose(f);
     return w;
+}
+
+/* Setzt Pfad + Name des Ereignis-Logs (einmal in main() aufrufen).
+ * Log: <repo>/state/analytics/c_events.tsv (append-only; wird von
+ * tools/error_report.py zu state/reports/c_exam_errors.md verdichtet). */
+static void init_analytics(void)
+{
+    const char *base = strrchr(g_root, '/');
+    snprintf(g_suite, sizeof(g_suite), "%s", (base != NULL) ? base + 1 : g_root);
+    char dir[8192];
+    snprintf(dir, sizeof(dir), "%s/../../state/analytics", g_root);
+    mkdir_p(dir);
+    snprintf(g_events_path, sizeof(g_events_path),
+             "%s/../../state/analytics/c_events.tsv", g_root);
+}
+
+/* hängt eine Ereignis-Zeile an: epoch, suite, level, subject, result,
+ * reason (tab-getrennt; Best effort – wirft nie in die Prüfung). */
+static void record_event(const char *subject, const char *level,
+                        const char *result, const char *reason)
+{
+    if (g_events_path[0] == '\0')
+        return;
+    FILE *f = fopen(g_events_path, "a");
+    if (f == NULL)
+        return;
+    char clean[512];
+    size_t j = 0;
+    size_t i = 0;
+    if (reason != NULL)
+    {
+        for (; reason[i] != '\0' && i < 300; i++)
+        {
+            unsigned char c = (unsigned char)reason[i];
+            clean[j++] = (c == '\t' || c == '\n' || c == '\r') ? ' ' : (char)c;
+        }
+    }
+    clean[j] = '\0';
+    fprintf(f, "%ld\t%s\t%s\t%s\t%s\t%s\n", (long)time(NULL),
+            (g_suite[0] != '\0') ? g_suite : "-",
+            (level != NULL) ? level : "-",
+            (subject != NULL) ? subject : "-", result, clean);
+    fclose(f);
+}
+
+/* Aktuelle Serie für `subject`: aufeinanderfolgende PASS-Ereignisse am
+ * Ende des Logs (FAIL/TIMEOUT setzt auf 0 zurück). 0 falls kein Log. */
+static int streak_of(const char *subject)
+{
+    if (g_events_path[0] == '\0')
+        return 0;
+    FILE *f = fopen(g_events_path, "r");
+    if (f == NULL)
+        return 0;
+    char line[2048];
+    int run = 0;
+    while (fgets(line, sizeof(line), f) != NULL)
+    {
+        line[strcspn(line, "\r\n")] = '\0';
+        /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
+        char *fields[6];
+        int nf = 0;
+        char *tok = line;
+        while (nf < 6)
+        {
+            fields[nf++] = tok;
+            char *t = strchr(tok, '\t');
+            if (t == NULL)
+                break;
+            *t = '\0';
+            tok = t + 1;
+        }
+        if (nf >= 5 && strcmp(fields[3], subject) == 0)
+        {
+            if (strcmp(fields[4], "PASS") == 0)
+                run++;
+            else if (strcmp(fields[4], "FAIL") == 0 ||
+                     strcmp(fields[4], "TIMEOUT") == 0)
+                run = 0;
+        }
+    }
+    fclose(f);
+    return run;
+}
+
+/* Zeigt die aufgezeichnete Bewertungs-Ausgabe und extrahiert Fehlergründe.
+ * reason: bis zu 3 "[FAIL] <name>"-Test-Namen (' | ' getrennt), max rn-1
+ * Zeichen. Rückgabe: 1 wenn eine TIMEOUT-Zeile vorkam, sonst 0. */
+static int show_grade_output(const char *path, char *reason, size_t rn)
+{
+    reason[0] = '\0';
+    int timeout_seen = 0;
+    FILE *f = fopen(path, "r");
+    if (f == NULL)
+        return 0;
+    char line[1024];
+    static char fails[3][160];
+    int nf = 0;
+    while (fgets(line, sizeof(line), f) != NULL)
+    {
+        fputs(line, stdout);
+        if (strncmp(line, "[FAIL]", 6) == 0 && nf < 3)
+        {
+            /* Test-Name = Anteil bis zum ersten ':' */
+            const char *p = line + 6;
+            while (*p == ' ' || *p == '\t')
+                p++;
+            size_t j = 0;
+            while (*p != '\0' && *p != ':' && *p != '\n' && *p != '\r' &&
+                   j < sizeof(fails[0]) - 1)
+                fails[nf][j++] = *p++;
+            fails[nf][j] = '\0';
+            nf++;
+        }
+        else if (strncmp(line, "TIMEOUT:", 8) == 0)
+            timeout_seen = 1;
+    }
+    fclose(f);
+    fflush(stdout);
+    size_t used = 0;
+    for (int i = 0; i < nf && rn > 1; i++)
+    {
+        int w;
+        if (i == 0)
+            w = snprintf(reason + used, rn - used, "%s", fails[i]);
+        else
+            w = snprintf(reason + used, rn - used, " | %s", fails[i]);
+        if (w < 0 || (size_t)w >= rn - used)
+            break; /* Puffer voll – weiteren Grund anhängen sinnlos */
+        used += (size_t)w;
+    }
+    return timeout_seen;
 }
 
 /* Extrahiert die erste Zeile, die wie eine Funktions-Prototyp-Deklaration
@@ -427,74 +570,91 @@ static int confirm_abort(void)
  * type == "function": harness.c + workspace-SOURCEN together kompiliert.
  * type == "program":  workspace-SOURCEN -> Kandidaten-Binary; harness.c
  *                     separat, Harness bekommt Pfad zum Binary als argv[1].
- * Rückgabe: 1 = bestanden (alle Tests), 0 = nicht bestanden. */
+ * Rückgabe: 1 = bestanden (alle Tests), 0 = nicht bestanden, 2 = Timeout.
+ * reason: Fehlergrund (max rn-1 Zeichen; bei Fehlschlag gefüllt – für das
+ * Ereignis-Log der Fehler-Analyse). */
 static int grade(const char *ex_dir, const char *type, const char *ws,
-                 const char *cflags)
+                 const char *cflags, char *reason, size_t rn)
 {
     char cmd[8192];
-    char harness[4096], test_bin[4096], build[4096];
+    char harness[4096], test_bin[4096], build[4096], gout[4096];
     snprintf(harness, sizeof(harness), "%s/harness.c", ex_dir);
-    /* Build-Artefakte (test_bin, Kandidaten-Binary) landen versteckt in
-     * <ws>/.build, damit der Workspace nur Kandidaten-Quellen zeigt. */
+    /* Build-Artefakte (test_bin, Kandidaten-Binary, Bewertungs-Ausgabe)
+     * landen versteckt in <ws>/.build, damit der Workspace nur
+     * Kandidaten-Quellen zeigt. */
     snprintf(build, sizeof(build), "%s/.build", ws);
     mkdir_p(build);
     snprintf(test_bin, sizeof(test_bin), "%s/.build/test_bin", ws);
+    snprintf(gout, sizeof(gout), "%s/.build/grade_out.txt", ws);
 
-    int rc = 0;
+    int rc;
     if (strcmp(type, "program") == 0)
     {
         /* 1) Harness allein kompilieren – muss ohne Kandidaten linken */
         snprintf(cmd, sizeof(cmd),
-                 "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" 2>&1",
-                 cflags, g_root, test_bin, harness);
+                 "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" > \"%s\" 2>&1",
+                 cflags, g_root, test_bin, harness, gout);
         printf(TR("\n>>> Kompiliere Harness ...\n",
                   "\n>>> Compiling harness ...\n"));
         if (run_shell(cmd) != 0)
         {
+            show_grade_output(gout, reason, rn);
             printf(TR(">>> Harness-Kompilierung fehlgeschlagen.\n",
                       ">>> Harness compilation failed.\n"));
+            snprintf(reason, rn, "harness-compile-error");
             return 0;
         }
         /* 2) Kandidaten-Programm kompilieren (alle *.c im Workspace) */
         char cand[4096];
         snprintf(cand, sizeof(cand), "%s/.build/candidate", ws);
         snprintf(cmd, sizeof(cmd),
-                 "gcc %s -o \"%s\" \"%s\"/*.c 2>&1", cflags, cand, ws);
+                 "gcc %s -o \"%s\" \"%s\"/*.c > \"%s\" 2>&1", cflags, cand, ws, gout);
         printf(TR("\n>>> Kompiliere Kandidaten ...\n",
                   "\n>>> Compiling candidate ...\n"));
         if (run_shell(cmd) != 0)
         {
+            show_grade_output(gout, reason, rn);
             printf(TR(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n",
                       ">>> Compilation failed – 0 points.\n"));
+            snprintf(reason, rn, "compile-error");
             return 0;
         }
         /* 3) Tests fahren (mit Timeout gegen Endlosschleifen) */
-        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\" \"%s\"",
-                 g_grade_timeout, test_bin, cand);
+        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\" \"%s\" > \"%s\" 2>&1",
+                 g_grade_timeout, test_bin, cand, gout);
         rc = run_shell(cmd);
     }
     else /* function */
     {
         /* Harness + Kandidaten Together kompilieren und Link prüfen */
         snprintf(cmd, sizeof(cmd),
-                 "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" \"%s\"/*.c 2>&1",
-                 cflags, g_root, test_bin, harness, ws);
+                 "gcc %s -I\"%s/tester\" -o \"%s\" \"%s\" \"%s\"/*.c > \"%s\" 2>&1",
+                 cflags, g_root, test_bin, harness, ws, gout);
         printf(TR("\n>>> Kompiliere Kandidat + Harness ...\n",
                   "\n>>> Compiling candidate + harness ...\n"));
         if (run_shell(cmd) != 0)
         {
+            show_grade_output(gout, reason, rn);
             printf(TR(">>> Kompilierung fehlgeschlagen – 0 Punkte.\n",
                       ">>> Compilation failed – 0 points.\n"));
+            snprintf(reason, rn, "compile-error");
             return 0;
         }
-        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\"",
-                 g_grade_timeout, test_bin);
+        snprintf(cmd, sizeof(cmd), "timeout %ld \"%s\" > \"%s\" 2>&1",
+                 g_grade_timeout, test_bin, gout);
         rc = run_shell(cmd);
     }
-    if (rc == 124)
-        printf(TR("\n>>> Bewertung-Timeout nach %ld Sekunden – 0 Punkte.\n",
-                  "\n>>> Grading timeout after %ld seconds – 0 points.\n"),
-               g_grade_timeout);
+    int timeout_seen = show_grade_output(gout, reason, rn);
+    if (timeout_seen || rc == 124)
+    {
+        if (reason[0] == '\0')
+            snprintf(reason, rn, "timeout");
+        if (rc == 124)
+            printf(TR("\n>>> Bewertung-Timeout nach %ld Sekunden – 0 Punkte.\n",
+                      "\n>>> Grading timeout after %ld seconds – 0 points.\n"),
+                   g_grade_timeout);
+        return 2;
+    }
     return (rc == 0) ? 1 : 0;
 }
 static void banner(void)
@@ -528,6 +688,7 @@ int main(int argc, char **argv)
         return 2;
     }
     g_root = argv[1];
+    init_analytics();
     /* Ablage für Kandidaten-Code: EXAM_WORK_ROOT (von start.sh auf
      * <repo>/WORK/<exam> gesetzt); Fallback ohne Env: <root>/state/work. */
     {
@@ -661,23 +822,27 @@ int main(int argc, char **argv)
         }
         if (chosen == NULL)
         {
-            /* Gewichtete Auswahl: optionale Datei "weight" pro Subject
-             * (Ganzzahl >= 1, Default 1); ohne weight-Dateien uniform. */
-            int total = 0;
-            int wts[64];
+            /* Gewichtete Auswahl: Basis-Gewicht (Datei "weight", Ganzzahl
+             * >= 1, Default 1) × Streak-Faktor – wer ein Subject 10× in
+             * Folge ohne Fehler richtig hatte, bekommt es ~10× seltener
+             * gestellt (MATURE_FACTOR). */
+            double total = 0.0;
+            double eff[64];
             for (int i = 0; i < n; i++)
             {
                 char wp[4096];
                 snprintf(wp, sizeof(wp), "%s/%s/weight", level_dir,
                          names[level - 1][i]);
-                wts[i] = read_weight(wp);
-                total += wts[i];
+                int streak = streak_of(names[level - 1][i]);
+                eff[i] = (double)read_weight(wp) *
+                         ((streak >= MATURE_STREAK) ? MATURE_FACTOR : 1.0);
+                total += eff[i];
             }
-            int r = rand() % total;
-            int acc = 0;
+            double r = ((double)rand() / (double)RAND_MAX) * total;
+            double acc = 0.0;
             for (int i = 0; i < n; i++)
             {
-                acc += wts[i];
+                acc += eff[i];
                 if (r < acc)
                 {
                     chosen = names[level - 1][i];
@@ -815,8 +980,18 @@ int main(int argc, char **argv)
                     continue;
                 }
             }
-            passed = grade(ex_dir, type, ws, cflags);
-            attempts++;
+            {
+                char reason[512] = "";
+                char level_str[32];
+                int gres;
+                gres = grade(ex_dir, type, ws, cflags, reason, sizeof(reason));
+                passed = (gres == 1);
+                attempts++;
+                snprintf(level_str, sizeof(level_str), "level%d", level);
+                record_event(chosen, level_str,
+                             (gres == 1) ? "PASS" : ((gres == 2) ? "TIMEOUT" : "FAIL"),
+                             reason);
+            }
             if (passed)
             {
                 g_score += POINTS_PER_QUESTION;
@@ -881,5 +1056,12 @@ int main(int argc, char **argv)
            result_path);
     printf("============================================================\n");
     write_state(TR("BEENDET", "FINISHED"));
+    {
+        char end_reason[256];
+        snprintf(end_reason, sizeof(end_reason), "score=%d/%d;done=%d/%d",
+                 g_score, POINTS_PER_QUESTION * NUM_LEVELS,
+                 g_levels_done, NUM_LEVELS);
+        record_event("_exam_end", "-", "EXAM_END", end_reason);
+    }
     return 0;
 }

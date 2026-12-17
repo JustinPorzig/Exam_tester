@@ -8,6 +8,9 @@
 #   ./start.sh verify    → Test-Suiten aller Exame fahren (make verify)
 #   ./start.sh --list    → alle Subject-Pools pro Level anzeigen
 #
+# Error-Reports: nach jeder Prüfung aktualisiert (state/reports/*.md;
+# Ereignis-Logs: state/analytics/*.tsv, Aggregator: tools/error_report.py).
+#
 # Prüfungs-Daten liegen unter Data/<exam>/; Kandidaten-Code zentral unter
 # <repo>/WORK/<exam>/ (Override: EXAM_WORK_ROOT=<dir>).
 #
@@ -88,7 +91,7 @@ esac
 export EXAM_LANG
 
 menu() {
-    local l_title l_1 l_2 l_3 l_4 l_5 l_6 l_7 l_0 l_timer l_lang l_choice
+    local l_title l_1 l_2 l_3 l_4 l_5 l_6 l_7 l_0 l_timer l_lang l_rep l_choice
     if [ "${EXAM_LANG}" = "en" ]; then
         l_title="  EXAM SUITE – Please choose an exam:"
         l_1="   1) C Exam             – 4 levels, C pool      (38 subjects)"
@@ -101,6 +104,7 @@ menu() {
         l_0="   0) Quit"
         l_timer="  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])"
         l_lang="  (Assignment language: ${EXAM_LANG} – change: EXAM_LANG=en|de ./start.sh)"
+        l_rep="  (Error reports: state/reports/c_exam_errors.md · python_errors.md – updated after each exam)"
         l_choice="  Choice: "
     else
         l_title="  EXAM SUITE – Bitte Prüfung wählen:"
@@ -114,6 +118,7 @@ menu() {
         l_0="   0) Beenden"
         l_timer="  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])"
         l_lang="  (Aufgabensprache: ${EXAM_LANG} – wechseln: EXAM_LANG=en|de ./start.sh)"
+        l_rep="  (Error-Reports: state/reports/c_exam_errors.md · python_errors.md – werden nach jeder Prüfung aktualisiert)"
         l_choice="  Auswahl: "
     fi
     echo ""
@@ -131,6 +136,7 @@ menu() {
     echo "------------------------------------------------------------"
     echo "${l_timer}"
     echo "${l_lang}"
+    echo "${l_rep}"
     echo "============================================================"
     printf "${l_choice}"
 }
@@ -163,6 +169,18 @@ start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
             ;;
         *) echo "Unbekannte Prüfung: $name" >&2; return 1 ;;
     esac
+}
+
+# Aktualisiert die Error-Reports nach jeder Prüfung (state/reports/*.md) –
+# best effort; die Ereignis-Logs liegen unter state/analytics/.
+refresh_reports() {
+    command -v python3 >/dev/null 2>&1 || return 0
+    python3 "$HERE/tools/error_report.py" --quiet >/dev/null 2>&1 || return 0
+    if [ "${EXAM_LANG:-en}" = "en" ]; then
+        echo "  📊 Error reports updated: state/reports/c_exam_errors.md · state/reports/python_errors.md"
+    else
+        echo "  📊 Error-Reports aktualisiert: state/reports/c_exam_errors.md · state/reports/python_errors.md"
+    fi
 }
 
 verify_all() {
@@ -226,11 +244,11 @@ trap _int_noop INT
 
 arg="${1:-}"
 case "$arg" in
-    1) start_exam "$C_DIR"; exit $? ;;
-    2) start_exam "$PYB_DIR"; exit $? ;;
-    3) start_exam "$PYM_DIR"; exit $? ;;
-    4) start_exam "$CHP_DIR"; exit $? ;;
-    5) start_exam "$INP_DIR"; exit $? ;;
+    1) start_exam "$C_DIR"; rc=$?; refresh_reports; exit $rc ;;
+    2) start_exam "$PYB_DIR"; rc=$?; refresh_reports; exit $rc ;;
+    3) start_exam "$PYM_DIR"; rc=$?; refresh_reports; exit $rc ;;
+    4) start_exam "$CHP_DIR"; rc=$?; refresh_reports; exit $rc ;;
+    5) start_exam "$INP_DIR"; rc=$?; refresh_reports; exit $rc ;;
     verify) verify_all; exit 0 ;;
     --list|-l|list) list_subjects; exit 0 ;;
     "") ;;
@@ -256,11 +274,11 @@ while true; do
         break     # EOF → beenden
     fi
     case "$choice" in
-        1) trap _int_noop INT; start_exam "$C_DIR"; trap _int_handler INT ;;
-        2) trap _int_noop INT; start_exam "$PYB_DIR"; trap _int_handler INT ;;
-        3) trap _int_noop INT; start_exam "$PYM_DIR"; trap _int_handler INT ;;
-        4) trap _int_noop INT; start_exam "$CHP_DIR"; trap _int_handler INT ;;
-        5) trap _int_noop INT; start_exam "$INP_DIR"; trap _int_handler INT ;;
+        1) trap _int_noop INT; start_exam "$C_DIR"; refresh_reports; trap _int_handler INT ;;
+        2) trap _int_noop INT; start_exam "$PYB_DIR"; refresh_reports; trap _int_handler INT ;;
+        3) trap _int_noop INT; start_exam "$PYM_DIR"; refresh_reports; trap _int_handler INT ;;
+        4) trap _int_noop INT; start_exam "$CHP_DIR"; refresh_reports; trap _int_handler INT ;;
+        5) trap _int_noop INT; start_exam "$INP_DIR"; refresh_reports; trap _int_handler INT ;;
         6) verify_all ;;
         7) list_subjects ;;
         0|q|Q) break ;;

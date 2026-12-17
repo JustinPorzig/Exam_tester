@@ -24,10 +24,16 @@ Env: EXAM_LANG=de|en (strikt; ungültig -> Warnung + Default en),
      EXAM_CLEAR_SCREEN=0 (aus),
      NO_COLOR (Farben aus),
      EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Override).
+
+ Fehler-Analyse: jedes Bewertungs-Ereignis hängt eine Zeile an
+ <repo>/state/analytics/python_events.tsv (append-only; Aggregator:
+ tools/error_report.py → state/reports/python_errors.md). Streak-Regel:
+ ≥10× richtig in Folge → Subject ~10× seltener gestellt.
 """
 import glob
 import os
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -53,6 +59,104 @@ g_lang_en = False  # UI-Sprache (Englisch) – wird in main() aus EXAM_LANG gese
 g_color = False    # Farben nur bei echtem TTY und ohne NO_COLOR
 g_clear = False    # Screen vor jedem Level (ab Level 2) leeren
 g_grade_timeout = 120  # Sekunden pro Harness-Lauf (Env EXAM_GRADE_TIMEOUT)
+
+
+# ---- Fehler-Analyse (Streak-Gewichtung) ------------------------------------
+# Jeder Bewertungsversuch hängt eine Ereignis-Zeile an
+# <repo>/state/analytics/python_events.tsv an (geteilt über alle vier
+# Python-Suiten). tools/error_report.py verdichtet das zu
+# state/reports/python_errors.md.
+# Streak-Regel: MATURE_STREAK (10)× richtig in Folge ohne Fehler → das
+# Subject bekommt beim Exam-Start nur noch MATURE_FACTOR-faches Gewicht
+# (also ~10× seltener gestellt).
+MATURE_STREAK = 10
+MATURE_FACTOR = 0.1
+
+g_repo = ""    # Repo-Wurzel (aus g_root abgeleitet) – in main() gesetzt
+g_suite = ""   # Name dieser Suite (= Data-Ordnername) – in main() gesetzt
+
+_FAIL_LINE = re.compile(r"^\s+FAIL\s*:\s*(.*)$")
+
+
+def analytics_events_path():
+    """Pfad zum (Suite-übergreifenden) Ereignis-Log der Python-Prüfungen."""
+    return os.path.join(g_repo, "state", "analytics", "python_events.tsv")
+
+
+def record_event(subject, level, result, reason=""):
+    """Hängt eine Ereignis-Zeile an (TSV: epoch, suite, level, subject,
+    result, reason). Best effort – wirft nie in die Prüfung hinein."""
+    try:
+        path = analytics_events_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\t".join((str(int(time.time())), g_suite, str(level),
+                               str(subject), str(result),
+                               " ".join(str(reason).split())[:300])) + "\n")
+    except OSError:
+        pass
+
+
+def load_streaks():
+    """{subject: Serie} – aufeinanderfolgende PASS-Ereignisse am Ende des
+    Logs (FAIL/TIMEOUT setzt auf 0). Wird pro Exam-Start einmal gelesen."""
+    streaks = {}
+    try:
+        with open(analytics_events_path(), encoding="utf-8") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) < 5:
+                    continue
+                subject, result = parts[3], parts[4]
+                if result == "PASS":
+                    streaks[subject] = streaks.get(subject, 0) + 1
+                elif result in ("FAIL", "TIMEOUT"):
+                    streaks[subject] = 0
+    except OSError:
+        pass
+    return streaks
+
+
+def pick_weighted(names, streaks):
+    """Zufällige, gewichtete Auswahl: Serie ≥ MATURE_STREAK → Gewicht
+    MATURE_FACTOR (andere 1.0) – gemeisterte Subjects erscheinen seltener."""
+    weights = [MATURE_FACTOR if streaks.get(n, 0) >= MATURE_STREAK else 1.0
+               for n in names]
+    r = random.random() * sum(weights)
+    acc = 0.0
+    for n, w in zip(names, weights):
+        acc += w
+        if r <= acc:
+            return n
+    return names[-1]
+
+
+def parse_fail_lines(out):
+    """Extrahiert die Test-Beschreibungen aus Harness-"  FAIL : <desc>"-
+    Zeilen (max. 3, mit " | " getrennt) – Fehlergrund fürs Ereignis-Log."""
+    descs = []
+    for line in out.splitlines():
+        m = _FAIL_LINE.match(line)
+        if m:
+            desc = m.group(1).strip()
+            if desc and desc not in descs:
+                descs.append(desc)
+            if len(descs) >= 3:
+                break
+    return " | ".join(descs)
+
+
+def refresh_reports():
+    """Erzeugt state/reports/*.md neu (best effort; start.sh macht es
+    zusätzlich nach jeder Prüfung)."""
+    try:
+        tools = os.path.join(g_repo, "tools")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        import error_report
+        error_report.main(["--quiet"])
+    except Exception:
+        pass
 
 
 def tr(de, en):
@@ -178,7 +282,9 @@ def confirm_abort():
 
 
 def grade(ex_dir, ws, cand_path):
-    """Führt den Harness gegen die Kandidaten-Datei aus; True = bestanden."""
+    """Führt den Harness gegen die Kandidaten-Datei aus.
+    Rückgabe: (result, reason) – result ∈ 'PASS'/'FAIL'/'TIMEOUT';
+    reason = Fehlergrund (Test-Namen aus der Harness-Ausgabe, max. 3)."""
     harness = os.path.join(ex_dir, "harness.py")
     cmd = [sys.executable, harness, cand_path]
     timeout_s = g_grade_timeout
@@ -188,11 +294,13 @@ def grade(ex_dir, ws, cand_path):
         out = (r.stdout or "") + (r.stderr or "")
         if out.strip():
             print(out.rstrip())
-        return r.returncode == 0
+        if r.returncode == 0:
+            return ("PASS", "")
+        return ("FAIL", parse_fail_lines(out))
     except subprocess.TimeoutExpired:
         print(tr(f">>> Bewertung-Timeout nach {timeout_s} Sekunden – 0 Punkte.",
                  f">>> Grading timeout after {timeout_s} seconds – 0 points."))
-        return False
+        return ("TIMEOUT", f"timeout nach {timeout_s}s")
 
 
 def banner(num_levels):
@@ -240,8 +348,12 @@ def wipe_old_attempt(state_dir):
 def main():
     global g_root, g_limit, g_start, g_score, g_lang_en, g_color, g_clear
     global g_work_root
+    global g_repo, g_suite
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))
+    g_root = os.path.abspath(g_root)
+    g_repo = os.path.dirname(os.path.dirname(g_root))
+    g_suite = os.path.basename(g_root)
     # Ablage für Kandidaten-Code: EXAM_WORK_ROOT (von start.sh auf
     # <repo>/WORK/<exam> gesetzt); Fallback ohne Env: <root>/state/work.
     g_work_root = (os.environ.get("EXAM_WORK_ROOT") or "").strip() or \
@@ -275,6 +387,8 @@ def main():
     g_score = 0
     os.makedirs(os.path.join(g_root, "state"), exist_ok=True)
     wipe_old_attempt(os.path.join(g_root, "state"))
+    # Streak-Gewichtung: einmal pro Exam-Start aus dem Ereignis-Log lesen
+    streaks = load_streaks()
 
     subj_root = os.path.join(g_root, "subjects")
     levels = sorted((e for e in list_subdirs(subj_root)
@@ -320,7 +434,9 @@ def main():
                 print(tr(f"Achtung: {force_var}='{force}' nicht gefunden – Zufall.",
                          f"Warning: {force_var}='{force}' not found – using random."))
         if chosen is None:
-            chosen = random.choice(names)
+            # Gewichtete Auswahl: Serie ≥ MATURE_STREAK → MATURE-faches
+            # Gewicht (Subject ~10× seltener gestellt)
+            chosen = pick_weighted(names, streaks)
 
         ex_dir = os.path.join(level_dir, chosen)
         print("\n============================================================")
@@ -401,7 +517,7 @@ def main():
                     break
                 continue
             try:
-                passed = grade(ex_dir, ws, os.path.join(ws, cand))
+                result, reason = grade(ex_dir, ws, os.path.join(ws, cand))
             except KeyboardInterrupt:
                 # Ctrl+C während der Bewertung: Rückfrage, dann.retry weiter
                 if confirm_abort():
@@ -409,6 +525,8 @@ def main():
                     break
                 continue
             attempts += 1
+            passed = (result == "PASS")
+            record_event(chosen, level_name, result, reason)
             pts_i = pts[i]
             if passed:
                 g_score += pts_i
@@ -456,6 +574,10 @@ def main():
              f"  Result saved to: {result_path}"))
     print("============================================================")
     write_state(levels_done, tr("BEENDET", "FINISHED"))
+    record_event("_exam_end", "-", "EXAM_END",
+                 "score=%d/%d;done=%d/%d" % (g_score, TOTAL_POINTS,
+                                             levels_done, num_levels))
+    refresh_reports()
     return 0
 
 

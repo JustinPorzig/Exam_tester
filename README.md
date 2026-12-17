@@ -258,6 +258,31 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
    automatically when it expires.
 6. Your **result** is written to `state/result_<timestamp>.txt`.
 
+## 📊 Error analysis / Fehler-Analyse
+
+After every exam, two aggregated reports are refreshed automatically (git-ignored, under `state/`):
+
+- `state/reports/c_exam_errors.md` — all C exams
+- `state/reports/python_errors.md` — all four Python exams
+
+They aggregate every grading attempt per subject: attempts, correct/incorrect/timeouts,
+success rate, current streak and top failure reasons — the more exams you take, the richer
+the reports get (all events persist; reset = delete `state/analytics/*.tsv`).
+
+**Streak rule:** a subject answered correctly 10× in a row without any wrong attempt gets
+~10× less selection weight (×0.1) at subsequent exam starts — mastered subjects appear less
+often. The first wrong attempt resets the streak. Data source: append-only event logs
+`state/analytics/*.tsv`; regenerate manually with `make reports` (also runs automatically
+via `./start.sh` after each exam).
+
+Nach jeder Prüfung werden zwei aggregierte Reports automatisch aktualisiert
+(git-ignored, unter `state/`): sie verdichten alle Bewertungsversuche pro Subject
+(Versuche, ✓/✗/⏱, Erfolgsquote, Serie, häufigste Fehlergründe). Je mehr Prüfungen
+stattfinden, desto ausführlicher der Report. **Streak-Regel:** Ein Subject, das 10× in
+Folge ohne Fehler richtig beantwortet wurde, wird beim nächsten Exam ~10× seltener
+gestellt (Gewicht ×0.1); die erste Fehlwertung setzt die Serie zurück. Reset der
+Analyse: `state/analytics/*.tsv` löschen. Manuelle Regeneration: `make reports`.
+
 ## 📏 Rules (identical for all five exams)
 
 - **The total score is always 100 — no matter how many levels** you pass
@@ -315,7 +340,7 @@ inside `Data/<exam>/`.
 ```text
 Exam_tester/
 ├── start.sh                  # THE entry point (menu or direct args)
-├── Makefile                  # convenience: make c / pybasic / pymedium / challenging / indepth / verify / clean
+├── Makefile                  # convenience: make c / pybasic / pymedium / challenging / indepth / verify / reports / clean
 ├── README.md                 # main documentation (see also tools/README.md, Docs/studysheets/)
 ├── LICENSE                   # MIT
 ├── .gitignore
@@ -342,15 +367,19 @@ Exam_tester/
 │   ├── gen_exams.py          # regenerates challenging+indepth from data/*.json
 │   ├── scrape_42exam.py      # re-scrapes subject data from 42exam.net
 │   ├── harness_extra.py      # hand-checked extra test cases per subject
+│   ├── error_report.py       # aggregates event logs → state/reports/*.md
 │   ├── data/rank05.json      # scraped snapshot (Rank 05, 9 subjects)
 │   ├── data/rank06.json      # scraped snapshot (Rank 06, 9 subjects)
 │   └── README.md             # regeneration instructions + limitations
-└── WORK/                     # candidate code per exam (created at runtime, git-ignored)
-    ├── c_exam/levelN/<subject>/
-    ├── python_basic/levelN/<subject>/
-    ├── python_medium/levelN/<subject>/
-    ├── challenging_python/levelN/<subject>/
-    └── indepth_python/levelN/<subject>/
+├── WORK/                     # candidate code per exam (created at runtime, git-ignored)
+│   ├── c_exam/levelN/<subject>/
+│   ├── python_basic/levelN/<subject>/
+│   ├── python_medium/levelN/<subject>/
+│   ├── challenging_python/levelN/<subject>/
+│   └── indepth_python/levelN/<subject>/
+└── state/                    # error analysis (git-ignored, per machine)
+    ├── analytics/             # append-only event logs (c_events.tsv · python_events.tsv)
+    └── reports/               # c_exam_errors.md · python_errors.md (after each exam)
 ```
 
 </details>

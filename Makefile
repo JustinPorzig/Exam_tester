@@ -8,6 +8,7 @@
 #   make challenging    → Challenging Python-Prüfung starten
 #   make indepth        → In Depth Python-Prüfung starten
 #   make verify         → alle fünf Test-Suiten fahren
+#   make reports        → Error-Reports neu erzeugen (state/reports/*.md)
 #   make clean          → Prüfungsstände löschen
 # =========================================================================
 # WORKSPACE-WURZEL. bewusst $(CURDIR) statt $(dir $(abspath …)):
@@ -16,7 +17,7 @@
 # Aufruf im Repo-Root (oder: make -C <root>).
 HERE := $(CURDIR)
 
-.PHONY: help c pybasic pymedium challenging indepth verify clean
+.PHONY: help c pybasic pymedium challenging indepth verify reports clean
 
 help:
 	@echo "Exam-Suite – bitte wählen:"
@@ -26,6 +27,7 @@ help:
 	@echo "  make challenging  Challenging Python-Prüfung starten"
 	@echo "  make indepth      In Depth Python-Prüfung starten"
 	@echo "  make verify       alle Test-Suiten fahren"
+	@echo "  make reports      Error-Reports neu erzeugen (state/reports/)"
 	@echo "  make clean        Prüfungsstände löschen (state/, Tester-Binary)"
 	@echo ""
 	@echo "Oder interaktiv: ./start.sh   (Menü; ./start.sh --list für Pools)"
@@ -51,6 +53,9 @@ verify:
 		echo "=== Test-Suite: $$d"; \
 		(cd "$(HERE)/$$d" && ./run_tests.sh) | tail -1; \
 	done
+
+reports:
+	@python3 tools/error_report.py
 
 clean:
 	@rm -rf "$(HERE)/Data/c_exam/state" "$(HERE)/Data/python_basic/state" "$(HERE)/Data/python_medium/state" "$(HERE)/Data/challenging_python/state" "$(HERE)/Data/indepth_python/state" "$(HERE)/Data/c_exam/tester/exam"
