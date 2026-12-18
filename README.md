@@ -269,7 +269,7 @@ They aggregate every grading attempt per subject: attempts, correct/incorrect/ti
 success rate, current streak and top failure reasons — the more exams you take, the richer
 the reports get. At the end of each exam (also on timeout/abort), identical consecutive
 event lines are compacted into one line with an `Nx` counter (e.g. `8x compile-error` =
-8 identical failures), so the append-only logs stay readable. All events persist;
+8 identical failures), so the append-only logs (Markdown tables) stay readable. All events persist;
 reset = delete `state/analytics/*.md`.
 
 **Streak rule:** a subject answered correctly 10× in a row without any wrong attempt gets
@@ -286,7 +286,7 @@ Folge ohne Fehler richtig beantwortet wurde, wird beim nächsten Exam ~10× selt
 gestellt (Gewicht ×0.1); die erste Fehlwertung setzt die Serie zurück. Nach jedem
 Exam (bzw. Timeout/Abbruch) werden gleiche aufeinanderfolgende Ereignis-Zeilen
 zu einer Zeile mit Nx-Zähler verdichtet („8x compile-error" = 8× derselbe
-Grund), dadurch bleiben die Logs lesbar. Reset der Analyse:
+Grund), dadurch bleiben die Logs (Markdown-Tabellen) lesbar. Reset der Analyse:
 `state/analytics/*.md` löschen. Manuelle Regeneration: `make reports`.
 
 ## 📏 Rules (identical for all five exams)
@@ -384,7 +384,7 @@ Exam_tester/
 │   ├── challenging_python/levelN/<subject>/
 │   └── indepth_python/levelN/<subject>/
 └── state/                    # error analysis (git-ignored, per machine)
-    ├── analytics/             # append-only event logs, Nx-compacted (c_events.md · python_events.md)
+    ├── analytics/             # append-only event logs (Markdown tables), Nx-compacted (c_events.md · python_events.md)
     └── reports/               # c_exam_errors.md · python_errors.md (after each exam)
 ```
 

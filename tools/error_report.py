@@ -42,9 +42,13 @@ ROOT = os.path.dirname(HERE)
 MATURE_STREAK = 10   # Serien ohne Fehler -> Gewicht x MATURE_FACTOR
 MATURE_FACTOR = 0.1  # Auswahl-Gewicht für „seltener gestellte“ Subjects
 
-# Kopfzeile neuer/migrierter Ereignis-Logs (Parser überspringen '#'/'').
+# Titel + Tabellen-Kopf/-Trennzeile neuer/migrierter Ereignis-Logs
+# (Markdown-Tabelle; Parser überspringen '#'/Leerzeilen sowie Kopf-/
+# Trennzeilen via epoch-Prüfung).
 LOG_HEADER = ("# Ereignis-Log (append-only; gleiche Zeilen werden nach jedem "
               "Exam zu einer Nx-Zeile verdichtet)")
+LOG_TABLE = "| epoch | suite | level | subject | result | reason |"
+LOG_TABLE_SEP = "| --- | --- | --- | --- | --- | --- |"
 
 _COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
 _MAX_EXPAND = 100000  # Sicherheitslimit beim Aufblasen einer Nx-Zeile
@@ -68,9 +72,31 @@ TYPES = [
 ]
 
 
+def _parse_line(line):
+    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (epoch, suite, level,
+    subject, result, reason). Akzeptiert das Markdown-Tabellen-Format
+    ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
+    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
+    nicht numerisch) und unvollständige Zeilen liefern None."""
+    line = line.rstrip("\n")
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    if stripped.startswith("|"):
+        s = stripped[1:]
+        if s.endswith("|"):
+            s = s[:-1]
+        parts = [c.strip() for c in s.split("|")]
+    else:
+        parts = line.split("\t")
+    if len(parts) < 6 or not parts[0].isdigit():
+        return None
+    return tuple(parts[:6])
+
+
 def read_events(path):
-    """Liest ein Ereignis-Log (append-only, tab-getrennt; '#'/' leer wird
-    übersprungen) -> Liste von Tupeln.
+    """Liest ein Ereignis-Log (Markdown-Tabelle oder Legacy-Tab-Format;
+    Kopf-/Trennzeilen wird übersprungen) -> Liste von Tupeln.
 
     Tuple: (epoch, suite, level, subject, result, reason). Eine fehlende
     Datei ergibt einfach keine Ereignisse. Nx-Zähler werden aufgeblasen:
@@ -81,16 +107,11 @@ def read_events(path):
     try:
         with open(path, encoding="utf-8") as f:
             for line in f:
-                line = line.rstrip("\n")
-                if not line.strip() or line.startswith("#"):
+                parsed = _parse_line(line)
+                if parsed is None:
                     continue
-                parts = line.split("\t")
-                if len(parts) < 5:
-                    continue
-                reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
-                count, base = _split_count(reason)
-                events.extend([(parts[0], parts[1], parts[2], parts[3],
-                               parts[4], base)]
+                count, base = _split_count(parsed[5])
+                events.extend([parsed[:5] + (base,)]
                               * min(count, _MAX_EXPAND))
     except OSError:
         pass
@@ -134,20 +155,18 @@ def migrate_legacy(an_dir):
             rows = []
             with open(old, encoding="utf-8") as f:
                 for line in f:
-                    line = line.rstrip("\n")
-                    if not line.strip() or line.startswith("#"):
-                        continue
-                    parts = line.split("\t")
-                    if len(parts) < 5:
-                        continue
-                    reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
-                    rows.append((parts[0], parts[1], parts[2], parts[3],
-                                 parts[4], reason))
-            with open(os.path.join(an_dir, ev_file), "a",
-                      encoding="utf-8") as f:
-                f.write(LOG_HEADER + "\n")
+                    parsed = _parse_line(line)
+                    if parsed is not None:
+                        rows.append(parsed)
+            new = os.path.join(an_dir, ev_file)
+            fresh = not os.path.isfile(new)
+            with open(new, "a", encoding="utf-8") as f:
+                if fresh:
+                    f.write(LOG_HEADER + "\n\n")
+                    f.write(LOG_TABLE + "\n")
+                    f.write(LOG_TABLE_SEP + "\n")
                 for row in _collapse(rows):
-                    f.write("\t".join(row) + "\n")
+                    f.write("| " + " | ".join(row) + " |\n")
             os.remove(old)
         except OSError:
             pass

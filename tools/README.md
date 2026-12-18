@@ -9,7 +9,7 @@ Die beiden 42exam.net-Suiten `Data/challenging_python` (Rank 05) und
 | `data/rank05.json`, `data/rank06.json` | Gescrapter Snapshot (Stand 2026-12): Rank 05 = 9 Subjects, Rank 06 = 9 Subjects. |
 | `harness_extra.py` | Handgepflegte, zusätzlich geprüfte Testfälle pro Subject (wird in die generierten `harness.py` eingebaut). |
 | `gen_exams.py` | Erzeugt aus den JSONs + `harness_extra.py` die kompletten Suiten: `subjects/levelN/<name>/{assignment_en,assignment_de,type,candidate_file,harness.py}`, `tester/{exam.py,testlib.py}`, `run_tests.sh`, `Makefile`. Idempotent – mehrfach ausführbar. |
-| `error_report.py` | Verdichtet die Append-Only-Ereignis-Logs (`state/analytics/*.tsv`) zu den Error-Reports `state/reports/c_exam_errors.md` + `python_errors.md`. Wird nach jeder Prüfung von `start.sh` aufgerufen; manuell: `make reports`. |
+| `error_report.py` | Verdichtet die Append-Only-Ereignis-Logs (`state/analytics/*.md`) zu den Error-Reports `state/reports/c_exam_errors.md` + `python_errors.md`. Wird nach jeder Prüfung von `start.sh` aufgerufen; manuell: `make reports`. |
 
 ## Regeneration
 
@@ -56,7 +56,7 @@ Append-Only-Ereignis-Log:
 - C-Prüfung → `<repo>/state/analytics/c_events.md`
 - alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.md`
 
-Log-Zeilen (tab-getrennt): `epoch, suite, level, subject, result, reason`
+Log-Zeilen (Markdown-Tabelle): `epoch | suite | level | subject | result | reason`
 (`result ∈ PASS|FAIL|TIMEOUT|EXAM_END`). Nach jedem Exam (bzw. Timeout/Abbruch)
 werden gleiche aufeinanderfolgende Zeilen zu einer Zeile mit Nx-Zähler
 verdichtet: `reason` kann dann einen Zähler tragen, z. B.

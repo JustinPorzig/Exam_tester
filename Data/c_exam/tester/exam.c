@@ -83,8 +83,11 @@ static char g_events_path[8192];
 static char g_suite[256];
 #define MATURE_STREAK 10   /* Serien ohne Fehler → Gewicht × MATURE_FACTOR */
 #define MATURE_FACTOR 0.1  /* Auswahl-Gewicht für gemeisterte Subjects */
-/* Kopfzeile des Ereignis-Logs (Parser überspringen Zeilen mit '#'). */
+/* Titel + Tabellen-Kopf/-Trennzeile des Ereignis-Logs (Markdown-Tabelle;
+ * Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen via epoch-Prüfung). */
 #define LOG_HEADER "# Ereignis-Log – C-Prüfung (append-only; gleiche Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)"
+#define LOG_TABLE      "| epoch | suite | level | subject | result | reason |"
+#define LOG_TABLE_SEP  "| --- | --- | --- | --- | --- | --- |"
 
 static double mono_now(void)
 {
@@ -248,24 +251,93 @@ static long count_prefix(const char *s, const char **base_out)
     return 1;
 }
 
-/* Schreibt eine (verdichtete) Ereignis-Zeile: count > 1 → "Nx"-Zähler im
- * reason-Feld ("8x foo" bzw. "8x" bei leerem Grund). */
+/* true, wenn s nur aus Ziffern besteht (epoch-Feld einer Datenzeile). */
+static int is_epoch(const char *s)
+{
+    if (*s == '\0')
+        return 0;
+    for (; *s != '\0'; s++)
+        if (*s < '0' || *s > '9')
+            return 0;
+    return 1;
+}
+
+/* Zerlegt eine Ereignis-Log-Zeile in 6 Felder (0=epoch 1=suite 2=level
+ * 3=subject 4=result 5=reason). Akzeptiert das Markdown-Tabellen-Format
+ * ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
+ * Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
+ * nicht numerisch) und unvollständige Zeilen liefern 0. */
+static int parse_log_line(char *line, char *fields[6])
+{
+    line[strcspn(line, "\r\n")] = '\0';
+    char *p = line;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (*p == '\0' || *p == '#')
+        return 0;
+    int pipe_fmt = (*p == '|');
+    char delim = pipe_fmt ? '|' : '\t';
+    char *tok = p;
+    if (pipe_fmt)
+    {
+        /* äussere strukturierende '|' entfernen ("| a | b |" → " a | b ") */
+        tok++;
+        size_t plen = strlen(tok);
+        if (plen > 0 && tok[plen - 1] == '|')
+            tok[--plen] = '\0';
+    }
+    int nf = 0;
+    while (nf < 6)
+    {
+        fields[nf++] = tok;
+        char *t = strchr(tok, delim);
+        if (t == NULL)
+            break;
+        *t = '\0';
+        tok = t + 1;
+    }
+    if (nf < 6)
+        return 0;
+    if (pipe_fmt)
+    {
+        /* Zellen trimmen (rechts in place, links per Pointer-Vorschub) */
+        for (int i = 0; i < 6; i++)
+        {
+            char *cell = fields[i];
+            size_t len = strlen(cell);
+            while (len > 0 && (cell[len - 1] == ' ' || cell[len - 1] == '\t'))
+                cell[--len] = '\0';
+            while (*cell == ' ' || *cell == '\t')
+                cell++;
+            fields[i] = cell;
+        }
+    }
+    if (!is_epoch(fields[0]))
+        return 0;
+    return 6;
+}
+
+/* Schreibt eine (verdichtete) Ereignis-Zeile als Markdown-Tabellenzeile:
+ * count > 1 → "Nx"-Zähler im reason-Feld ("8x foo" bzw. "8x" bei leerem
+ * Grund). */
 static void write_run_line(FILE *out, const char *epoch, const char *suite,
                            const char *level, const char *subject,
                            const char *result, long count, const char *base)
 {
     if (count > 1)
-        fprintf(out, "%s\t%s\t%s\t%s\t%s\t%ldx%s%s\n", epoch, suite, level,
-                subject, result, count, (base[0] != '\0') ? " " : "", base);
+        fprintf(out, "| %s | %s | %s | %s | %s | %ldx%s%s |\n", epoch, suite,
+                level, subject, result, count,
+                (base[0] != '\0') ? " " : "", base);
     else
-        fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\n", epoch, suite, level,
+        fprintf(out, "| %s | %s | %s | %s | %s | %s |\n", epoch, suite, level,
                 subject, result, base);
 }
 
 /* Verdichtet ein Ereignis-Log zeilenweise: gleiche aufeinanderfolgende Zeilen
  * (suite/level/subject/result/grund) → eine Zeile mit Nx-Zähler (Anzahl =
- * Summe, Epoch = erste des Laufs). Schreibt nach out_path (inkl. Kopfzeile).
- * Best effort – wirft nie in die Prüfung. */
+ * Summe, Epoch = erste des Laufs). Schreibt nach out_path als Markdown-
+ * Tabelle (inkl. Titel + Tabellen-Kopf). Best effort – wirft nie in die
+ * Prüfung. */
 static void compact_file(const char *in_path, const char *out_path)
 {
     FILE *in = fopen(in_path, "r");
@@ -277,35 +349,17 @@ static void compact_file(const char *in_path, const char *out_path)
         fclose(in);
         return;
     }
-    fputs(LOG_HEADER "\n", out);
+    fputs(LOG_HEADER "\n\n" LOG_TABLE "\n" LOG_TABLE_SEP "\n", out);
     char p_epoch[32] = "", p_suite[256] = "", p_level[64] = "";
     char p_subject[256] = "", p_result[16] = "", p_base[512] = "";
     long p_count = 0;
     char line[4200];
     while (fgets(line, sizeof(line), in) != NULL)
     {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (line[0] == '\0' || line[0] == '#')
-            continue;
         /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
         char *fields[6] = {NULL};
-        int nf = 0;
-        char *tok = line;
-        while (nf < 6)
-        {
-            fields[nf++] = tok;
-            char *t = strchr(tok, '\t');
-            if (t == NULL)
-                break;
-            *t = '\0';
-            tok = t + 1;
-        }
-        if (nf < 6)
-        {
-            fputs(line, out);
-            fputc('\n', out);
+        if (parse_log_line(line, fields) == 0)
             continue;
-        }
         const char *base = NULL;
         long cnt = count_prefix(fields[5], &base);
         int same = (p_count > 0 &&
@@ -374,7 +428,8 @@ static void init_analytics(void)
 }
 
 /* hängt eine Ereignis-Zeile an: epoch, suite, level, subject, result,
- * reason (tab-getrennt; Best effort – wirft nie in die Prüfung). */
+ * reason (Markdown-Tabellenzeile; '|' im Grund wird zu ' '; Best effort –
+ * wirft nie in die Prüfung). */
 static void record_event(const char *subject, const char *level,
                         const char *result, const char *reason)
 {
@@ -386,7 +441,7 @@ static void record_event(const char *subject, const char *level,
     if (f == NULL)
         return;
     if (fresh)
-        fputs(LOG_HEADER "\n", f);
+        fputs(LOG_HEADER "\n\n" LOG_TABLE "\n" LOG_TABLE_SEP "\n", f);
     char clean[512];
     size_t j = 0;
     size_t i = 0;
@@ -395,11 +450,12 @@ static void record_event(const char *subject, const char *level,
         for (; reason[i] != '\0' && i < 300; i++)
         {
             unsigned char c = (unsigned char)reason[i];
-            clean[j++] = (c == '\t' || c == '\n' || c == '\r') ? ' ' : (char)c;
+            clean[j++] = (c == '\t' || c == '\n' || c == '\r' || c == '|')
+                         ? ' ' : (char)c;
         }
     }
     clean[j] = '\0';
-    fprintf(f, "%ld\t%s\t%s\t%s\t%s\t%s\n", (long)time(NULL),
+    fprintf(f, "| %ld | %s | %s | %s | %s | %s |\n", (long)time(NULL),
             (g_suite[0] != '\0') ? g_suite : "-",
             (level != NULL) ? level : "-",
             (subject != NULL) ? subject : "-", result, clean);
@@ -419,29 +475,17 @@ static int streak_of(const char *subject)
     int run = 0;
     while (fgets(line, sizeof(line), f) != NULL)
     {
-        line[strcspn(line, "\r\n")] = '\0';
         /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
         char *fields[6];
-        int nf = 0;
-        char *tok = line;
-        while (nf < 6)
-        {
-            fields[nf++] = tok;
-            char *t = strchr(tok, '\t');
-            if (t == NULL)
-                break;
-            *t = '\0';
-            tok = t + 1;
-        }
-        if (nf >= 5 && strcmp(fields[3], subject) == 0)
+        if (parse_log_line(line, fields) == 0)
+            continue;
+        if (strcmp(fields[3], subject) == 0)
         {
             if (strcmp(fields[4], "PASS") == 0)
             {
                 /* Nx-Zähler verdichteter Zeilen mitzählen */
                 const char *base = NULL;
-                long cnt = 1;
-                if (nf >= 6)
-                    cnt = count_prefix(fields[5], &base);
+                long cnt = count_prefix(fields[5], &base);
                 (void)base;
                 run += (int)cnt;
             }

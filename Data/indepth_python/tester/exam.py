@@ -74,9 +74,12 @@ g_grade_timeout = 120  # Sekunden pro Harness-Lauf (Env EXAM_GRADE_TIMEOUT)
 MATURE_STREAK = 10
 MATURE_FACTOR = 0.1
 
-# Kopfzeile des Ereignis-Logs (Parser überspringen Zeilen mit '#'/'').
+# Titel + Tabellen-Kopf/-Trennzeile des Ereignis-Logs (Markdown-Tabelle;
+# Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen via epoch-Prüfung).
 LOG_HEADER = ("# Ereignis-Log – Python-Prüfungen (append-only; gleiche "
               "Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)")
+LOG_TABLE = "| epoch | suite | level | subject | result | reason |"
+LOG_TABLE_SEP = "| --- | --- | --- | --- | --- | --- |"
 
 _COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
 
@@ -95,22 +98,38 @@ def analytics_events_path():
     return os.path.join(g_repo, "state", "analytics", "python_events.md")
 
 
+def _parse_line(line):
+    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (epoch, suite, level,
+    subject, result, reason). Akzeptiert das Markdown-Tabellen-Format
+    ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
+    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
+    nicht numerisch) und unvollständige Zeilen liefern None."""
+    line = line.rstrip("\n")
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    if stripped.startswith("|"):
+        s = stripped[1:]
+        if s.endswith("|"):
+            s = s[:-1]
+        parts = [c.strip() for c in s.split("|")]
+    else:
+        parts = line.split("\t")
+    if len(parts) < 6 or not parts[0].isdigit():
+        return None
+    return tuple(parts[:6])
+
+
 def _read_rows(path):
-    """Liest die Datenzeilen eines Ereignis-Logs ('#'/' leer werden
-    übersprungen) -> Liste von (epoch, suite, level, subject, result, reason)."""
+    """Liest die Datenzeilen eines Ereignis-Logs -> Liste von
+    (epoch, suite, level, subject, result, reason)."""
     rows = []
     try:
         with open(path, encoding="utf-8") as f:
             for line in f:
-                line = line.rstrip("\n")
-                if not line.strip() or line.startswith("#"):
-                    continue
-                parts = line.split("\t")
-                if len(parts) < 5:
-                    continue
-                reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
-                rows.append((parts[0], parts[1], parts[2], parts[3],
-                             parts[4], reason))
+                parsed = _parse_line(line)
+                if parsed is not None:
+                    rows.append(parsed)
     except OSError:
         pass
     return rows
@@ -149,9 +168,11 @@ def compact_log():
         rows.extend(_read_rows(path) if os.path.isfile(path) else [])
         if rows:
             with open(path, "w", encoding="utf-8") as f:
-                f.write(LOG_HEADER + "\n")
+                f.write(LOG_HEADER + "\n\n")
+                f.write(LOG_TABLE + "\n")
+                f.write(LOG_TABLE_SEP + "\n")
                 for row in _collapse(rows):
-                    f.write("\t".join(row) + "\n")
+                    f.write("| " + " | ".join(row) + " |\n")
         if os.path.isfile(legacy):
             os.remove(legacy)
     except Exception:
@@ -164,18 +185,22 @@ _FAIL_LINE = re.compile(r"^\s+FAIL\s*:\s*(.*)$")
 
 
 def record_event(subject, level, result, reason=""):
-    """Hängt eine Ereignis-Zeile an (tab-getrennt: epoch, suite, level,
-    subject, result, reason). Best effort – wirft nie in die Prüfung."""
+    """Hängt eine Ereignis-Zeile an (Markdown-Tabellenzeile: epoch | suite |
+    level | subject | result | reason; '|' im Grund wird zu ' '). Best
+    effort – wirft nie in die Prüfung."""
     try:
         path = analytics_events_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         fresh = not os.path.exists(path)
         with open(path, "a", encoding="utf-8") as f:
             if fresh:
-                f.write(LOG_HEADER + "\n")
-            f.write("\t".join((str(int(time.time())), g_suite, str(level),
-                               str(subject), str(result),
-                               " ".join(str(reason).split())[:300])) + "\n")
+                f.write(LOG_HEADER + "\n\n")
+                f.write(LOG_TABLE + "\n")
+                f.write(LOG_TABLE_SEP + "\n")
+            f.write("| %s | %s | %s | %s | %s | %s |\n" % (
+                int(time.time()), g_suite, str(level), str(subject),
+                str(result),
+                " ".join(str(reason).split()).replace("|", " ")[:300]))
     except OSError:
         pass
 
@@ -188,16 +213,11 @@ def load_streaks():
     try:
         with open(analytics_events_path(), encoding="utf-8") as f:
             for line in f:
-                line = line.rstrip("\n")
-                if not line.strip() or line.startswith("#"):
+                parsed = _parse_line(line)
+                if parsed is None:
                     continue
-                parts = line.split("\t")
-                if len(parts) < 5:
-                    continue
-                subject, result = parts[3], parts[4]
-                count = 1
-                if len(parts) > 5:
-                    count, _base = _split_count(parts[5])
+                subject, result = parsed[3], parsed[4]
+                count, _base = _split_count(parsed[5])
                 if result == "PASS":
                     streaks[subject] = streaks.get(subject, 0) + count
                 elif result in ("FAIL", "TIMEOUT"):
