@@ -19,7 +19,8 @@
  *          EXAM_GRADE_TIMEOUT=<sec> (Timeout je Bewertungslauf, Default 120)
  *
  * Fehler-Analyse: jedes Bewertungs-Ereignis hängt eine Zeile an
- * <repo>/state/analytics/c_events.tsv an (append-only; Aggregator:
+ * <repo>/state/analytics/c_events.md an (append-only; nach jedem Exam
+ * werden gleiche Zeilen zu einer Nx-Zeile verdichtet; Aggregator:
  * tools/error_report.py → state/reports/c_exam_errors.md). Streak-Regel:
  * ≥10× richtig in Folge ohne Fehler → Subject wird ~10× seltener
  * gestellt (Auswahl-Gewicht × MATURE_FACTOR).
@@ -82,6 +83,8 @@ static char g_events_path[8192];
 static char g_suite[256];
 #define MATURE_STREAK 10   /* Serien ohne Fehler → Gewicht × MATURE_FACTOR */
 #define MATURE_FACTOR 0.1  /* Auswahl-Gewicht für gemeisterte Subjects */
+/* Kopfzeile des Ereignis-Logs (Parser überspringen Zeilen mit '#'). */
+#define LOG_HEADER "# Ereignis-Log – C-Prüfung (append-only; gleiche Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)"
 
 static double mono_now(void)
 {
@@ -227,9 +230,129 @@ static int read_weight(const char *path)
     return w;
 }
 
+/* Zerlegt ein reason-Feld mit Nx-Zähler ("8x foo" bzw. "8x"): liefert die
+ * Anzahl und setzt *base_out auf den Basis-Grund (ohne Zähler: 1, Basis =
+ * Original). */
+static long count_prefix(const char *s, const char **base_out)
+{
+    char *end = NULL;
+    long n = strtol(s, &end, 10);
+    if (end != s && *end == 'x')
+    {
+        *base_out = end + 1;
+        if (**base_out == ' ')
+            *base_out += 1;
+        return (n > 0) ? n : 1;
+    }
+    *base_out = s;
+    return 1;
+}
+
+/* Schreibt eine (verdichtete) Ereignis-Zeile: count > 1 → "Nx"-Zähler im
+ * reason-Feld ("8x foo" bzw. "8x" bei leerem Grund). */
+static void write_run_line(FILE *out, const char *epoch, const char *suite,
+                           const char *level, const char *subject,
+                           const char *result, long count, const char *base)
+{
+    if (count > 1)
+        fprintf(out, "%s\t%s\t%s\t%s\t%s\t%ldx%s%s\n", epoch, suite, level,
+                subject, result, count, (base[0] != '\0') ? " " : "", base);
+    else
+        fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\n", epoch, suite, level,
+                subject, result, base);
+}
+
+/* Verdichtet ein Ereignis-Log zeilenweise: gleiche aufeinanderfolgende Zeilen
+ * (suite/level/subject/result/grund) → eine Zeile mit Nx-Zähler (Anzahl =
+ * Summe, Epoch = erste des Laufs). Schreibt nach out_path (inkl. Kopfzeile).
+ * Best effort – wirft nie in die Prüfung. */
+static void compact_file(const char *in_path, const char *out_path)
+{
+    FILE *in = fopen(in_path, "r");
+    if (in == NULL)
+        return;
+    FILE *out = fopen(out_path, "w");
+    if (out == NULL)
+    {
+        fclose(in);
+        return;
+    }
+    fputs(LOG_HEADER "\n", out);
+    char p_epoch[32] = "", p_suite[256] = "", p_level[64] = "";
+    char p_subject[256] = "", p_result[16] = "", p_base[512] = "";
+    long p_count = 0;
+    char line[4200];
+    while (fgets(line, sizeof(line), in) != NULL)
+    {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (line[0] == '\0' || line[0] == '#')
+            continue;
+        /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
+        char *fields[6] = {NULL};
+        int nf = 0;
+        char *tok = line;
+        while (nf < 6)
+        {
+            fields[nf++] = tok;
+            char *t = strchr(tok, '\t');
+            if (t == NULL)
+                break;
+            *t = '\0';
+            tok = t + 1;
+        }
+        if (nf < 6)
+        {
+            fputs(line, out);
+            fputc('\n', out);
+            continue;
+        }
+        const char *base = NULL;
+        long cnt = count_prefix(fields[5], &base);
+        int same = (p_count > 0 &&
+                    strcmp(p_suite, fields[1]) == 0 &&
+                    strcmp(p_level, fields[2]) == 0 &&
+                    strcmp(p_subject, fields[3]) == 0 &&
+                    strcmp(p_result, fields[4]) == 0 &&
+                    strcmp(p_base, base) == 0);
+        if (same)
+        {
+            p_count += cnt;
+            continue;
+        }
+        if (p_count > 0)
+            write_run_line(out, p_epoch, p_suite, p_level, p_subject,
+                           p_result, p_count, p_base);
+        snprintf(p_epoch, sizeof(p_epoch), "%s", fields[0]);
+        snprintf(p_suite, sizeof(p_suite), "%s", fields[1]);
+        snprintf(p_level, sizeof(p_level), "%s", fields[2]);
+        snprintf(p_subject, sizeof(p_subject), "%s", fields[3]);
+        snprintf(p_result, sizeof(p_result), "%s", fields[4]);
+        snprintf(p_base, sizeof(p_base), "%s", base);
+        p_count = cnt;
+    }
+    if (p_count > 0)
+        write_run_line(out, p_epoch, p_suite, p_level, p_subject,
+                       p_result, p_count, p_base);
+    fclose(in);
+    fclose(out);
+}
+
+/* Verdichtet g_events_path (tmp + rename). Best effort. */
+static void compact_log(void)
+{
+    if (g_events_path[0] == '\0')
+        return;
+    char tmp[8192];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", g_events_path);
+    compact_file(g_events_path, tmp);
+    if (rename(tmp, g_events_path) != 0)
+        remove(tmp);
+}
+
 /* Setzt Pfad + Name des Ereignis-Logs (einmal in main() aufrufen).
- * Log: <repo>/state/analytics/c_events.tsv (append-only; wird von
- * tools/error_report.py zu state/reports/c_exam_errors.md verdichtet). */
+ * Log: <repo>/state/analytics/c_events.md (append-only; wird von
+ * tools/error_report.py zu state/reports/c_exam_errors.md verdichtet).
+ * Migriert ein Legacy-Log (c_events.tsv) einmalig nach c_events.md. */
 static void init_analytics(void)
 {
     const char *base = strrchr(g_root, '/');
@@ -238,7 +361,16 @@ static void init_analytics(void)
     snprintf(dir, sizeof(dir), "%s/../../state/analytics", g_root);
     mkdir_p(dir);
     snprintf(g_events_path, sizeof(g_events_path),
+             "%s/../../state/analytics/c_events.md", g_root);
+    char legacy[8192];
+    snprintf(legacy, sizeof(legacy),
              "%s/../../state/analytics/c_events.tsv", g_root);
+    struct stat lst;
+    if (stat(legacy, &lst) == 0 && S_ISREG(lst.st_mode))
+    {
+        compact_file(legacy, g_events_path);
+        remove(legacy);
+    }
 }
 
 /* hängt eine Ereignis-Zeile an: epoch, suite, level, subject, result,
@@ -248,9 +380,13 @@ static void record_event(const char *subject, const char *level,
 {
     if (g_events_path[0] == '\0')
         return;
+    struct stat st;
+    int fresh = (stat(g_events_path, &st) != 0);
     FILE *f = fopen(g_events_path, "a");
     if (f == NULL)
         return;
+    if (fresh)
+        fputs(LOG_HEADER "\n", f);
     char clean[512];
     size_t j = 0;
     size_t i = 0;
@@ -300,7 +436,15 @@ static int streak_of(const char *subject)
         if (nf >= 5 && strcmp(fields[3], subject) == 0)
         {
             if (strcmp(fields[4], "PASS") == 0)
-                run++;
+            {
+                /* Nx-Zähler verdichteter Zeilen mitzählen */
+                const char *base = NULL;
+                long cnt = 1;
+                if (nf >= 6)
+                    cnt = count_prefix(fields[5], &base);
+                (void)base;
+                run += (int)cnt;
+            }
             else if (strcmp(fields[4], "FAIL") == 0 ||
                      strcmp(fields[4], "TIMEOUT") == 0)
                 run = 0;
@@ -1063,5 +1207,6 @@ int main(int argc, char **argv)
                  g_levels_done, NUM_LEVELS);
         record_event("_exam_end", "-", "EXAM_END", end_reason);
     }
+    compact_log();
     return 0;
 }

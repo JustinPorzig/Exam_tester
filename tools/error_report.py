@@ -4,13 +4,15 @@
 Datenquelle: Append-Only-Ereignis-Logs, die tester/exam.py (Python-Exame)
 und tester/exam.c (C-Prüfung) nach jedem Bewertungsversuch schreiben:
 
-    <repo>/state/analytics/c_events.tsv       – C-Prüfung (Rank 02)
-    <repo>/state/analytics/python_events.tsv – alle 4 Python-Prüfungen
+    <repo>/state/analytics/c_events.md       – C-Prüfung (Rank 02)
+    <repo>/state/analytics/python_events.md – alle 4 Python-Prüfungen
 
-TSV-Spalten (tab-getrennt): epoch, suite, level, subject, result, reason
+Log-Zeilen (tab-getrennt): epoch, suite, level, subject, result, reason
   result = PASS | FAIL | TIMEOUT | EXAM_END
   reason = Fehlergrund (z. B. die Test-Namen der Harness-Zeilen
-           "[FAIL] <name>: ..." bzw. "  FAIL : <desc>")
+           "[FAIL] <name>: ..." bzw. "  FAIL : <desc>"); nach jedem Exam
+           werden gleiche Zeilen zu einer Nx-Zeile verdichtet
+           („8x compile-error" = 8× derselbe Grund)
 
 Ausgabe – wird nach jeder Prüfung automatisch (start.sh) bzw. per
 `make reports` neu erzeugt:
@@ -19,8 +21,8 @@ Ausgabe – wird nach jeder Prüfung automatisch (start.sh) bzw. per
     <repo>/state/reports/python_errors.md
 
 Je mehr Prüfungen der Kandidat macht, desto ausführlicher werden die Reports:
-Alle Ereignisse bleiben dauerhaft erhalten. Reset = state/analytics/*.tsv
-löschen.
+Alle Ereignisse bleiben dauerhaft erhalten. Reset = state/analytics/*.md
+löschen. Legacy-Logs (*.tsv) werden einmalig automatisch migriert.
 
 Streak-Regel (derselbe Schwellwert in exam.py / exam.c / hier): Ein Subject,
 das MATURE_STREAK (10)-mal in Folge ohne Fehler richtig beantwortet wurde,
@@ -40,34 +42,115 @@ ROOT = os.path.dirname(HERE)
 MATURE_STREAK = 10   # Serien ohne Fehler -> Gewicht x MATURE_FACTOR
 MATURE_FACTOR = 0.1  # Auswahl-Gewicht für „seltener gestellte“ Subjects
 
+# Kopfzeile neuer/migrierter Ereignis-Logs (Parser überspringen '#'/'').
+LOG_HEADER = ("# Ereignis-Log (append-only; gleiche Zeilen werden nach jedem "
+              "Exam zu einer Nx-Zeile verdichtet)")
+
+_COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
+_MAX_EXPAND = 100000  # Sicherheitslimit beim Aufblasen einer Nx-Zeile
+
+
+def _split_count(reason):
+    """Zerlegt ein reason-Feld mit Nx-Zähler ('8x compile-error' bzw. '8x')
+    in (Anzahl, Basis-Grund). Ohne Zähler: (1, reason)."""
+    m = _COUNT_PREFIX.match(reason)
+    if m:
+        return int(m.group(1)), (m.group(2) or "")
+    return 1, reason
+
+
 # (typ-key, ereignis-datei, report-titel, report-datei, spalte-suite?)
 TYPES = [
-    ("c_exam", "c_events.tsv", "C-Prüfung (Rank 02)",
+    ("c_exam", "c_events.md", "C-Prüfung (Rank 02)",
      "c_exam_errors.md", False),
-    ("python", "python_events.tsv", "Python-Prüfungen (alle 4 Python-Exame)",
+    ("python", "python_events.md", "Python-Prüfungen (alle 4 Python-Exame)",
      "python_errors.md", True),
 ]
 
 
 def read_events(path):
-    """Liest ein Ereignis-Log (append-only TSV) -> Liste von Tupeln.
+    """Liest ein Ereignis-Log (append-only, tab-getrennt; '#'/' leer wird
+    übersprungen) -> Liste von Tupeln.
 
     Tuple: (epoch, suite, level, subject, result, reason). Eine fehlende
-    Datei ergibt einfach keine Ereignisse.
+    Datei ergibt einfach keine Ereignisse. Nx-Zähler werden aufgeblasen:
+    eine '55x compile-error'-Zeile liefert 55 Ereignisse mit Grund
+    'compile-error'.
     """
     events = []
     try:
         with open(path, encoding="utf-8") as f:
             for line in f:
-                parts = line.rstrip("\n").split("\t")
+                line = line.rstrip("\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
                 if len(parts) < 5:
                     continue
                 reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
-                events.append((parts[0], parts[1], parts[2], parts[3],
-                               parts[4], reason))
+                count, base = _split_count(reason)
+                events.extend([(parts[0], parts[1], parts[2], parts[3],
+                               parts[4], base)]
+                              * min(count, _MAX_EXPAND))
     except OSError:
         pass
     return events
+
+
+def _collapse(rows):
+    """Fasst gleiche aufeinanderfolgende Zeilen (suite/level/subject/result/
+    grund) zu einer Zeile mit Nx-Zähler zusammen (Anzahl = Summe,
+    Epoch = erste des Laufs)."""
+    out = []  # [epoch, suite, level, subject, result, count, basis]
+    for epoch, suite, level, subject, result, reason in rows:
+        count, base = _split_count(reason)
+        if (out and out[-1][1:5] == [suite, level, subject, result]
+                and out[-1][6] == base):
+            out[-1][5] += count
+        else:
+            out.append([epoch, suite, level, subject, result, count, base])
+    lines = []
+    for epoch, suite, level, subject, result, count, base in out:
+        if count > 1:
+            reason = ("%dx %s" % (count, base)) if base else ("%dx" % count)
+        else:
+            reason = base
+        lines.append((epoch, suite, level, subject, result, reason))
+    return lines
+
+
+def migrate_legacy(an_dir):
+    """Konvertiert Legacy-Ereignis-Logs *.tsv einmalig nach *.md
+    (verdichtet gleiche Zeilen auf Nx-Zähler) und entfernt sie."""
+    try:
+        os.makedirs(an_dir, exist_ok=True)
+    except OSError:
+        return
+    for _key, ev_file, _title, _rep_file, _show in TYPES:
+        old = os.path.join(an_dir, ev_file[:-len(".md")] + ".tsv")
+        if not os.path.isfile(old):
+            continue
+        try:
+            rows = []
+            with open(old, encoding="utf-8") as f:
+                for line in f:
+                    line = line.rstrip("\n")
+                    if not line.strip() or line.startswith("#"):
+                        continue
+                    parts = line.split("\t")
+                    if len(parts) < 5:
+                        continue
+                    reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
+                    rows.append((parts[0], parts[1], parts[2], parts[3],
+                                 parts[4], reason))
+            with open(os.path.join(an_dir, ev_file), "a",
+                      encoding="utf-8") as f:
+                f.write(LOG_HEADER + "\n")
+                for row in _collapse(rows):
+                    f.write("\t".join(row) + "\n")
+            os.remove(old)
+        except OSError:
+            pass
 
 
 def _streaks(events):
@@ -207,6 +290,7 @@ def main(argv=None):
     an = os.path.join(ROOT, "state", "analytics")
     rep = os.path.join(ROOT, "state", "reports")
     os.makedirs(rep, exist_ok=True)
+    migrate_legacy(an)
     written = 0
     errors = 0
     for _key, ev_file, title, rep_file, show_suite in TYPES:

@@ -9,7 +9,8 @@
 #   ./start.sh --list    → alle Subject-Pools pro Level anzeigen
 #
 # Error-Reports: nach jeder Prüfung aktualisiert (state/reports/*.md;
-# Ereignis-Logs: state/analytics/*.tsv, Aggregator: tools/error_report.py).
+# Ereignis-Logs: state/analytics/*.md – gleiche Zeilen werden pro Exam zu
+# einer Nx-Zeile verdichtet; Aggregator: tools/error_report.py).
 #
 # Prüfungs-Daten liegen unter Data/<exam>/; Kandidaten-Code zentral unter
 # <repo>/WORK/<exam>/ (Override: EXAM_WORK_ROOT=<dir>).

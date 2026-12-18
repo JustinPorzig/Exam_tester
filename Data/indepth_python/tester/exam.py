@@ -26,7 +26,8 @@ Env: EXAM_LANG=de|en (strikt; ungültig -> Warnung + Default en),
      EXAM_WORK_ROOT=<dir> (Ablage für Kandidaten-Code; Override).
 
  Fehler-Analyse: jedes Bewertungs-Ereignis hängt eine Zeile an
- <repo>/state/analytics/python_events.tsv (append-only; Aggregator:
+ <repo>/state/analytics/python_events.md (append-only; nach jedem Exam
+ werden gleiche Zeilen zu einer Nx-Zeile verdichtet; Aggregator:
  tools/error_report.py → state/reports/python_errors.md). Streak-Regel:
  ≥10× richtig in Folge → Subject ~10× seltener gestellt.
 """
@@ -63,14 +64,98 @@ g_grade_timeout = 120  # Sekunden pro Harness-Lauf (Env EXAM_GRADE_TIMEOUT)
 
 # ---- Fehler-Analyse (Streak-Gewichtung) ------------------------------------
 # Jeder Bewertungsversuch hängt eine Ereignis-Zeile an
-# <repo>/state/analytics/python_events.tsv an (geteilt über alle vier
-# Python-Suiten). tools/error_report.py verdichtet das zu
-# state/reports/python_errors.md.
+# <repo>/state/analytics/python_events.md an (geteilt über alle vier
+# Python-Suiten). Nach jedem Exam werden gleiche aufeinanderfolgende Zeilen
+# zu einer Zeile mit Nx-Zähler verdichtet (compact_log); Aggregator:
+# tools/error_report.py → state/reports/python_errors.md.
 # Streak-Regel: MATURE_STREAK (10)× richtig in Folge ohne Fehler → das
 # Subject bekommt beim Exam-Start nur noch MATURE_FACTOR-faches Gewicht
 # (also ~10× seltener gestellt).
 MATURE_STREAK = 10
 MATURE_FACTOR = 0.1
+
+# Kopfzeile des Ereignis-Logs (Parser überspringen Zeilen mit '#'/'').
+LOG_HEADER = ("# Ereignis-Log – Python-Prüfungen (append-only; gleiche "
+              "Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)")
+
+_COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
+
+
+def _split_count(reason):
+    """Zerlegt ein reason-Feld mit Nx-Zähler ('8x compile-error' bzw. '8x')
+    in (Anzahl, Basis-Grund). Ohne Zähler: (1, reason)."""
+    m = _COUNT_PREFIX.match(reason)
+    if m:
+        return int(m.group(1)), (m.group(2) or "")
+    return 1, reason
+
+
+def analytics_events_path():
+    """Pfad zum (Suite-übergreifenden) Ereignis-Log der Python-Prüfungen."""
+    return os.path.join(g_repo, "state", "analytics", "python_events.md")
+
+
+def _read_rows(path):
+    """Liest die Datenzeilen eines Ereignis-Logs ('#'/' leer werden
+    übersprungen) -> Liste von (epoch, suite, level, subject, result, reason)."""
+    rows = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
+                if len(parts) < 5:
+                    continue
+                reason = "\t".join(parts[5:]) if len(parts) > 5 else ""
+                rows.append((parts[0], parts[1], parts[2], parts[3],
+                             parts[4], reason))
+    except OSError:
+        pass
+    return rows
+
+
+def _collapse(rows):
+    """Fasst gleiche aufeinanderfolgende Zeilen (suite/level/subject/result/
+    grund) zu einer Zeile mit Nx-Zähler zusammen (Anzahl = Summe,
+    Epoch = erste des Laufs)."""
+    out = []  # [epoch, suite, level, subject, result, count, basis]
+    for epoch, suite, level, subject, result, reason in rows:
+        count, base = _split_count(reason)
+        if (out and out[-1][1:5] == [suite, level, subject, result]
+                and out[-1][6] == base):
+            out[-1][5] += count
+        else:
+            out.append([epoch, suite, level, subject, result, count, base])
+    lines = []
+    for epoch, suite, level, subject, result, count, base in out:
+        if count > 1:
+            reason = ("%dx %s" % (count, base)) if base else ("%dx" % count)
+        else:
+            reason = base
+        lines.append((epoch, suite, level, subject, result, reason))
+    return lines
+
+
+def compact_log():
+    """Verdichtet das Ereignis-Log: gleiche aufeinanderfolgende Zeilen →
+    eine Zeile mit Nx-Zähler. Migriert dabei ein Legacy-Log
+    (python_events.tsv → python_events.md). Best effort."""
+    path = analytics_events_path()
+    legacy = os.path.join(os.path.dirname(path), "python_events.tsv")
+    try:
+        rows = _read_rows(legacy) if os.path.isfile(legacy) else []
+        rows.extend(_read_rows(path) if os.path.isfile(path) else [])
+        if rows:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(LOG_HEADER + "\n")
+                for row in _collapse(rows):
+                    f.write("\t".join(row) + "\n")
+        if os.path.isfile(legacy):
+            os.remove(legacy)
+    except Exception:
+        pass
 
 g_repo = ""    # Repo-Wurzel (aus g_root abgeleitet) – in main() gesetzt
 g_suite = ""   # Name dieser Suite (= Data-Ordnername) – in main() gesetzt
@@ -78,18 +163,16 @@ g_suite = ""   # Name dieser Suite (= Data-Ordnername) – in main() gesetzt
 _FAIL_LINE = re.compile(r"^\s+FAIL\s*:\s*(.*)$")
 
 
-def analytics_events_path():
-    """Pfad zum (Suite-übergreifenden) Ereignis-Log der Python-Prüfungen."""
-    return os.path.join(g_repo, "state", "analytics", "python_events.tsv")
-
-
 def record_event(subject, level, result, reason=""):
-    """Hängt eine Ereignis-Zeile an (TSV: epoch, suite, level, subject,
-    result, reason). Best effort – wirft nie in die Prüfung hinein."""
+    """Hängt eine Ereignis-Zeile an (tab-getrennt: epoch, suite, level,
+    subject, result, reason). Best effort – wirft nie in die Prüfung."""
     try:
         path = analytics_events_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        fresh = not os.path.exists(path)
         with open(path, "a", encoding="utf-8") as f:
+            if fresh:
+                f.write(LOG_HEADER + "\n")
             f.write("\t".join((str(int(time.time())), g_suite, str(level),
                                str(subject), str(result),
                                " ".join(str(reason).split())[:300])) + "\n")
@@ -99,17 +182,24 @@ def record_event(subject, level, result, reason=""):
 
 def load_streaks():
     """{subject: Serie} – aufeinanderfolgende PASS-Ereignisse am Ende des
-    Logs (FAIL/TIMEOUT setzt auf 0). Wird pro Exam-Start einmal gelesen."""
+    Logs (FAIL/TIMEOUT setzt auf 0; Nx-Zähler werden mitgezählt). Wird pro
+    Exam-Start einmal gelesen."""
     streaks = {}
     try:
         with open(analytics_events_path(), encoding="utf-8") as f:
             for line in f:
-                parts = line.rstrip("\n").split("\t")
+                line = line.rstrip("\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
                 if len(parts) < 5:
                     continue
                 subject, result = parts[3], parts[4]
+                count = 1
+                if len(parts) > 5:
+                    count, _base = _split_count(parts[5])
                 if result == "PASS":
-                    streaks[subject] = streaks.get(subject, 0) + 1
+                    streaks[subject] = streaks.get(subject, 0) + count
                 elif result in ("FAIL", "TIMEOUT"):
                     streaks[subject] = 0
     except OSError:
@@ -577,6 +667,7 @@ def main():
     record_event("_exam_end", "-", "EXAM_END",
                  "score=%d/%d;done=%d/%d" % (g_score, TOTAL_POINTS,
                                              levels_done, num_levels))
+    compact_log()
     refresh_reports()
     return 0
 

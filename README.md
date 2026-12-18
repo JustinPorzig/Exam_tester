@@ -267,12 +267,15 @@ After every exam, two aggregated reports are refreshed automatically (git-ignore
 
 They aggregate every grading attempt per subject: attempts, correct/incorrect/timeouts,
 success rate, current streak and top failure reasons — the more exams you take, the richer
-the reports get (all events persist; reset = delete `state/analytics/*.tsv`).
+the reports get. At the end of each exam (also on timeout/abort), identical consecutive
+event lines are compacted into one line with an `Nx` counter (e.g. `8x compile-error` =
+8 identical failures), so the append-only logs stay readable. All events persist;
+reset = delete `state/analytics/*.md`.
 
 **Streak rule:** a subject answered correctly 10× in a row without any wrong attempt gets
 ~10× less selection weight (×0.1) at subsequent exam starts — mastered subjects appear less
 often. The first wrong attempt resets the streak. Data source: append-only event logs
-`state/analytics/*.tsv`; regenerate manually with `make reports` (also runs automatically
+`state/analytics/*.md`; regenerate manually with `make reports` (also runs automatically
 via `./start.sh` after each exam).
 
 Nach jeder Prüfung werden zwei aggregierte Reports automatisch aktualisiert
@@ -280,8 +283,11 @@ Nach jeder Prüfung werden zwei aggregierte Reports automatisch aktualisiert
 (Versuche, ✓/✗/⏱, Erfolgsquote, Serie, häufigste Fehlergründe). Je mehr Prüfungen
 stattfinden, desto ausführlicher der Report. **Streak-Regel:** Ein Subject, das 10× in
 Folge ohne Fehler richtig beantwortet wurde, wird beim nächsten Exam ~10× seltener
-gestellt (Gewicht ×0.1); die erste Fehlwertung setzt die Serie zurück. Reset der
-Analyse: `state/analytics/*.tsv` löschen. Manuelle Regeneration: `make reports`.
+gestellt (Gewicht ×0.1); die erste Fehlwertung setzt die Serie zurück. Nach jedem
+Exam (bzw. Timeout/Abbruch) werden gleiche aufeinanderfolgende Ereignis-Zeilen
+zu einer Zeile mit Nx-Zähler verdichtet („8x compile-error" = 8× derselbe
+Grund), dadurch bleiben die Logs lesbar. Reset der Analyse:
+`state/analytics/*.md` löschen. Manuelle Regeneration: `make reports`.
 
 ## 📏 Rules (identical for all five exams)
 
@@ -378,7 +384,7 @@ Exam_tester/
 │   ├── challenging_python/levelN/<subject>/
 │   └── indepth_python/levelN/<subject>/
 └── state/                    # error analysis (git-ignored, per machine)
-    ├── analytics/             # append-only event logs (c_events.tsv · python_events.tsv)
+    ├── analytics/             # append-only event logs, Nx-compacted (c_events.md · python_events.md)
     └── reports/               # c_exam_errors.md · python_errors.md (after each exam)
 ```
 

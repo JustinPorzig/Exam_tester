@@ -53,17 +53,23 @@ make verify
 Jeder Bewertungsversuch der fünf Prüfungen hängt eine Zeile an ein
 Append-Only-Ereignis-Log:
 
-- C-Prüfung → `<repo>/state/analytics/c_events.tsv`
-- alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.tsv`
+- C-Prüfung → `<repo>/state/analytics/c_events.md`
+- alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.md`
 
-TSV-Spalten: `epoch, suite, level, subject, result, reason`
-(`result ∈ PASS|FAIL|TIMEOUT|EXAM_END`).
+Log-Zeilen (tab-getrennt): `epoch, suite, level, subject, result, reason`
+(`result ∈ PASS|FAIL|TIMEOUT|EXAM_END`). Nach jedem Exam (bzw. Timeout/Abbruch)
+werden gleiche aufeinanderfolgende Zeilen zu einer Zeile mit Nx-Zähler
+verdichtet: `reason` kann dann einen Zähler tragen, z. B.
+`8x compile-error` (= 8× derselbe Grund) bzw. `8x` (8× richtig, ohne Grund).
+Der Aggregator blasen diese Zähler beim Auswerten wieder auf – Statistik und
+Streak-Regel bleiben exakt.
 
 `tools/error_report.py` verdichtet diese Logs zu zwei Markdown-Reports
 (`state/reports/c_exam_errors.md`, `state/reports/python_errors.md`) –
 wird nach jeder Prüfung automatisch aufgerufen (start.sh) bzw. manuell
 via `make reports`. Je mehr Prüfungen stattfinden, desto ausführlicher
-werden die Reports; Reset = `state/analytics/*.tsv` löschen.
+werden die Reports; Reset = `state/analytics/*.md` löschen. Legacy-Logs
+(`*.tsv`) werden beim ersten Zugriff einmalig automatisch migriert.
 
 **Streak-Regel:** `MATURE_STREAK = 10`, `MATURE_FACTOR = 0.1` – ein Subject,
 das 10× in Folge ohne Fehler richtig beantwortet wurde, erhält beim nächsten
