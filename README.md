@@ -135,7 +135,7 @@ They are **not** part of any grading. Grading is style-agnostic — see **Notes*
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
 - 📁 **Central candidate folder** — all candidate code lives in `<repo>/WORK/<exam>/` (created at runtime, one folder per exam)
-- 📝 **Edit in a second terminal or VS Code** — the exam prints the exact file path and command per level
+- 📝 **Edit in a second terminal or VS Code** — the exam prints the workspace folder per level
 - 🔧 **`EXAM_FORCE_LEVELn=<subject>`** — practice a single exercise on demand
 - ✅ **Built-in self-check** — `./start.sh verify` runs all 77 reference test suites
 - 🧪 **Prototype prefill** — function-type subjects start with the function signature from the assignment as line 1 of your file (program-type subjects start empty)
@@ -201,9 +201,8 @@ cd WORK/c_exam         # ← fixed folder; level sub-folders per level
 > Store the code elsewhere? Export `EXAM_WORK_ROOT=<dir>` before starting —
 > `start.sh` honours it (default: `<repo>/WORK/<exam>`).
 
-- **Where to edit:** in a second terminal (vim/nano/…) or VS Code — the exam
-  prints the exact path and command per level:
-  `→ 2nd terminal: vim "<file>"` / `→ VS Code: code "<workspace>"`.
+- **Where to edit:** in a second terminal (vim/nano/…) or VS Code — open the
+  workspace folder that the exam prints per level (`📁 Your folder`).
   The exam terminal only grades: write your code, press ENTER.
   Note: the 3 h timer keeps running while you edit (by design).
 - **Prompt with status:** `[L1/4 ⏱02:59:41] >>>` shows level and time left.

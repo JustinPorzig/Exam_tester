@@ -457,8 +457,12 @@ def banner(num_levels):
                          "The next question is unlocked only AFTER grading"))
     print("   - %s" % tr("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
                          "Unlimited attempts per level – advance only on CORRECT"))
-    print("   - %s" % tr("Gesamttimer: %d Sekunden für alle %d Fragen" % (g_limit, num_levels),
-                         "Overall timer: %d seconds for all %d questions" % (g_limit, num_levels)))
+    if g_limit >= 3600 and g_limit % 3600 == 0:
+        print("   - %s" % tr("Gesamttimer: %d Stunden (%d s) für alle %d Fragen" % (g_limit // 3600, g_limit, num_levels),
+                             "Overall timer: %d hours (%d s) for all %d questions" % (g_limit // 3600, g_limit, num_levels)))
+    else:
+        print("   - %s" % tr("Gesamttimer: %d Sekunden für alle %d Fragen" % (g_limit, num_levels),
+                             "Overall timer: %d seconds for all %d questions" % (g_limit, num_levels)))
     pts = level_points(num_levels)
     desc = str(pts[0]) if len(set(pts)) == 1 else "%d–%d" % (min(pts), max(pts))
     print("   - %s" % tr("%s Punkte pro Frage, %d gesamt – keine Teillösungen" % (desc, TOTAL_POINTS),
@@ -584,10 +588,8 @@ def main():
 
         ex_dir = os.path.join(level_dir, chosen)
         print("\n============================================================")
-        print("  " + tr(f"LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}"
-                        f"   (verbleibende Zeit: {fmt_left()})",
-                        f"LEVEL {i + 1}/{num_levels} – Question: {chosen}"
-                        f"   (time left: {fmt_left()})"))
+        print("  " + tr(f"LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}",
+                        f"LEVEL {i + 1}/{num_levels} – Question: {chosen}"))
         print("============================================================\n")
         print_assignment(lang, ex_dir)
 
@@ -612,27 +614,16 @@ def main():
         cand = primary_candidate(ex_dir, chosen)
 
         print("\n------------------------------------------------------------")
-        print(tr(f"  📁 Schreibordner (fest): {g_work_root}",
-                 f"  📁 Your folder (fixed): {g_work_root}"))
-        print(tr(f"     aktuell: {ws}", f"     current: {ws}"))
-        print(tr(f"     cd \"{g_work_root}\"   (pro Level Unterordner levelN/…)",
-                 f"     cd \"{g_work_root}\"   (level subfolder levelN/… per level)"))
-        print(tr(f"  Deine Datei(en)    : {cand}", f"  Your file(s)       : {cand}"))
+        print(tr(f"  📁 Schreibordner : {g_work_root}   (Level {i + 1}/{num_levels}: {chosen})",
+                 f"  📁 Your folder   : {g_work_root}   (Level {i + 1}/{num_levels}: {chosen})"))
+        print(tr(f"     Datei(en)     : {cand}",
+                 f"     File(s)       : {cand}"))
         if proto:
-            print(tr(f"  Prototyp vorbefüllt: {proto}",
-                     f"  Prototype prefilled : {proto}"))
-        cand_path = os.path.join(ws, cand)
+            print(tr(f"     Prototyp      : {proto} (vorbefüllt)",
+                     f"     Prototype     : {proto} (prefilled)"))
+        print(tr("     Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.",
+                 "     Write code, then ENTER = grade.  'q'+ENTER = quit."))
         print("------------------------------------------------------------")
-        print(tr(f"  → 2. Terminal:    vim \"{cand_path}\"",
-                 f"  → 2nd terminal:   vim \"{cand_path}\""))
-        print(tr(f"  → VS Code:        code \"{ws}\"",
-                 f"  → VS Code:        code \"{ws}\""))
-        print(tr("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.",
-                 "  Write code, then ENTER = grade.  'q'+ENTER = quit."))
-        print(tr("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG",
-                 "  On WRONG: unlimited retries – only on CORRECT"))
-        print(tr("  geht es zum nächsten Level.",
-                 "  do you advance to the next level."))
         abort_exam = False
         timeout_hit = False
         attempts = 0

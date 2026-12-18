@@ -776,30 +776,6 @@ static void clear_screen(void)
     }
 }
 
-/* Erste konkrete Datei aus dem candidate_file-Manifest des Subjects;
- * Fallback: das Workspace-Verzeichnis selbst. */
-static void first_candidate_path(const char *cand_file, const char *ws,
-                                 char *out, size_t n)
-{
-    snprintf(out, n, "%s", ws);
-    FILE *f = fopen(cand_file, "r");
-    if (f == NULL)
-        return;
-    char entry[256];
-    while (fgets(entry, sizeof(entry), f) != NULL)
-    {
-        size_t l = strlen(entry);
-        while (l > 0 && (entry[l - 1] == '\n' || entry[l - 1] == '\r' ||
-                         entry[l - 1] == ' '))
-            entry[--l] = '\0';
-        if (l == 0 || strchr(entry, '*') != NULL)
-            continue;
-        snprintf(out, n, "%s/%s", ws, entry);
-        break;
-    }
-    fclose(f);
-}
-
 /* Sicherheitsabfrage bei 'q': 1 = abbrechen, 0 = weiter.
  * Bei EOF (Ctrl-D) wird abgebrochen. */
 static int confirm_abort(void)
@@ -921,8 +897,13 @@ static void banner(void)
                            "The next question is unlocked only AFTER grading"));
     printf("   - %s\n", TR("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
                            "Unlimited attempts per level – advance only on CORRECT"));
-    printf(TR("   - Gesamttimer: %ld Sekunden für alle 4 Fragen\n",
-              "   - Overall timer: %ld seconds for all 4 questions\n"), g_limit);
+    if (g_limit >= 3600 && g_limit % 3600 == 0)
+        printf(TR("   - Gesamttimer: %ld Stunden (%ld s) für alle 4 Fragen\n",
+                  "   - Overall timer: %ld hours (%ld s) for all 4 questions\n"),
+               g_limit / 3600, g_limit);
+    else
+        printf(TR("   - Gesamttimer: %ld Sekunden für alle 4 Fragen\n",
+                  "   - Overall timer: %ld seconds for all 4 questions\n"), g_limit);
     printf(TR("   - %d Punkte pro Frage, %d gesamt – keine Teillösungen\n",
               "   - %d points per question, %d total – no partial solutions\n"),
            POINTS_PER_QUESTION, POINTS_PER_QUESTION * NUM_LEVELS);
@@ -1122,9 +1103,9 @@ int main(int argc, char **argv)
         snprintf(cand_file, sizeof(cand_file), "%s/candidate_file", ex_dir);
 
         printf("\n============================================================\n");
-        printf(TR("  LEVEL %d/4 – Aufgabe: %s   (verbleibende Zeit: %s)\n",
-                  "  LEVEL %d/4 – Question: %s   (time left: %s)\n"),
-               level, chosen, left);
+        printf(TR("  LEVEL %d/4 – Aufgabe: %s\n",
+                  "  LEVEL %d/4 – Question: %s\n"),
+               level, chosen);
         printf("============================================================\n\n");
         print_assignment(lang, ex_dir);
 
@@ -1147,33 +1128,18 @@ int main(int argc, char **argv)
         }
         ensure_candidate_files(ws, cand_file, proto);
 
-        char target[4096];
-        first_candidate_path(cand_file, ws, target, sizeof(target));
-
         printf("\n------------------------------------------------------------\n");
-        printf(TR("  📁 Schreibordner (fest) : %s\n",
-                  "  📁 Your folder (fixed)  : %s\n"), g_work_root);
-        printf(TR("      aktuell: %s  (Level %d/%d: %s)\n",
-                  "      current: %s  (Level %d/%d: %s)\n"),
-               ws, level, NUM_LEVELS, chosen);
-        printf(TR("      cd \"%s\"   (pro Level Unterordner levelN/…)\n",
-                  "      cd \"%s\"   (level subfolder levelN/… per level)\n"), g_work_root);
-        printf(TR("  Deine Datei(en)    : %s\n", "  Your file(s)       : %s\n"), chosen);
+        printf(TR("  📁 Schreibordner : %s   (Level %d/%d: %s)\n",
+                  "  📁 Your folder   : %s   (Level %d/%d: %s)\n"),
+               g_work_root, level, NUM_LEVELS, chosen);
+        printf(TR("     Datei(en)     : %s   ·   Typ: %s\n",
+                  "     File(s)       : %s   ·   Type: %s\n"), chosen, type);
         if (proto[0] != '\0')
-            printf(TR("  Prototyp vorbefüllt: %s\n",
-                      "  Prototype prefilled : %s\n"), proto);
-        printf(TR("  Typ                : %s\n", "  Type               : %s\n"), type);
+            printf(TR("     Prototyp      : %s (vorbefüllt)\n",
+                      "     Prototype     : %s (prefilled)\n"), proto);
+        printf(TR("     Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.\n",
+                  "     Write code, then ENTER = grade.  'q'+ENTER = quit.\n"));
         printf("------------------------------------------------------------\n");
-        printf(TR("  → 2. Terminal:    vim \"%s\"\n",
-                  "  → 2nd terminal:   vim \"%s\"\n"), target);
-        printf(TR("  → VS Code:        code \"%s\"\n",
-                  "  → VS Code:        code \"%s\"\n"), ws);
-        printf(TR("  Code schreiben, dann ENTER = bewerten.  'q'+ENTER = Abbruch.\n",
-                  "  Write code, then ENTER = grade.  'q'+ENTER = quit.\n"));
-        printf(TR("  Bei FALSCH: unbegrenzt erneut versuchen – erst bei RICHTIG\n"
-                  "  geht es zum nächsten Level.\n",
-                  "  On WRONG: unlimited retries – only on CORRECT\n"
-                  "  do you advance to the next level.\n"));
 
         char input[256];
         abort_exam = 0;
