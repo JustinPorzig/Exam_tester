@@ -7,8 +7,8 @@ und tester/exam.c (C-Prüfung) nach jedem Bewertungsversuch schreiben:
     <repo>/state/analytics/c_events.md       – C-Prüfung (Rank 02)
     <repo>/state/analytics/python_events.md – alle 4 Python-Prüfungen
 
-Log-Zeilen (tab-getrennt): epoch, suite, level, subject, result, reason
-  result = PASS | FAIL | TIMEOUT | EXAM_END
+Log-Zeilen (Markdown-Tabelle): time | suite | level | subject | result | reason
+  result = ✅ PASS | ❌ FAIL | ⏰ TIMEOUT | 🏁 EXAM_END
   reason = Fehlergrund (z. B. die Test-Namen der Harness-Zeilen
            "[FAIL] <name>: ..." bzw. "  FAIL : <desc>"); nach jedem Exam
            werden gleiche Zeilen zu einer Nx-Zeile verdichtet
@@ -44,11 +44,21 @@ MATURE_FACTOR = 0.1  # Auswahl-Gewicht für „seltener gestellte“ Subjects
 
 # Titel + Tabellen-Kopf/-Trennzeile neuer/migrierter Ereignis-Logs
 # (Markdown-Tabelle; Parser überspringen '#'/Leerzeilen sowie Kopf-/
-# Trennzeilen via epoch-Prüfung).
-LOG_HEADER = ("# Ereignis-Log (append-only; gleiche Zeilen werden nach jedem "
-              "Exam zu einer Nx-Zeile verdichtet)")
-LOG_TABLE = "| epoch | suite | level | subject | result | reason |"
+# Trennzeilen: deren erste Zelle ist der Spaltenname ('time'/'epoch')
+# oder besteht nur aus '-').
+LOG_HEADER = ("# Event log (append-only; identical rows are compacted to an "
+              "Nx row after each exam)")
+LOG_TABLE = "| time | suite | level | subject | result | reason |"
 LOG_TABLE_SEP = "| --- | --- | --- | --- | --- | --- |"
+
+# Result → Anzeigeform mit Status-Icon (Datei-Form des Logs)
+_RES_DISPLAY = {"PASS": "✅ PASS", "FAIL": "❌ FAIL",
+                "TIMEOUT": "⏰ TIMEOUT", "EXAM_END": "🏁 EXAM_END"}
+
+
+def _res_disp(result):
+    """Klartext-Result → Anzeigeform mit Status-Icon (unbekannt: unverändert)."""
+    return _RES_DISPLAY.get(result, result)
 
 _COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
 _MAX_EXPAND = 100000  # Sicherheitslimit beim Aufblasen einer Nx-Zeile
@@ -73,11 +83,13 @@ TYPES = [
 
 
 def _parse_line(line):
-    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (epoch, suite, level,
+    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (time, suite, level,
     subject, result, reason). Akzeptiert das Markdown-Tabellen-Format
     ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
-    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
-    nicht numerisch) und unvollständige Zeilen liefern None."""
+    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen und
+    unvollständige Zeilen liefern None. Legacy-epoch-Zahlen werden in ein
+    lesbares Zeit-Feld umgewandelt, das result-Feld auf den Klartext-Wert
+    bereinigt (Status-Icon entfernt)."""
     line = line.rstrip("\n")
     stripped = line.strip()
     if not stripped or stripped.startswith("#"):
@@ -89,8 +101,24 @@ def _parse_line(line):
         parts = [c.strip() for c in s.split("|")]
     else:
         parts = line.split("\t")
-    if len(parts) < 6 or not parts[0].isdigit():
+    if len(parts) < 6:
         return None
+    p0 = parts[0]
+    # Kopfzeile ('time'/'epoch'), Trennzeile ('---') oder leer → überspringen
+    if not p0 or p0 in ("time", "epoch") or set(p0) <= {"-"}:
+        return None
+    # Legacy-epoch-Zahl in lesbare Zeit umwandeln
+    if p0.isdigit():
+        parts[0] = time.strftime("%Y-%m-%d %H:%M:%S",
+                                 time.localtime(int(p0)))
+    # Status-Icon aus dem result-Feld entfernen ("✅ PASS" → "PASS")
+    r = parts[4]
+    i = 0
+    while i < len(r) and ord(r[i]) > 127:
+        i += 1
+    while i < len(r) and r[i] == " ":
+        i += 1
+    parts[4] = r[i:]
     return tuple(parts[:6])
 
 
@@ -98,7 +126,7 @@ def read_events(path):
     """Liest ein Ereignis-Log (Markdown-Tabelle oder Legacy-Tab-Format;
     Kopf-/Trennzeilen wird übersprungen) -> Liste von Tupeln.
 
-    Tuple: (epoch, suite, level, subject, result, reason). Eine fehlende
+    Tuple: (time, suite, level, subject, result, reason). Eine fehlende
     Datei ergibt einfach keine Ereignisse. Nx-Zähler werden aufgeblasen:
     eine '55x compile-error'-Zeile liefert 55 Ereignisse mit Grund
     'compile-error'.
@@ -121,22 +149,22 @@ def read_events(path):
 def _collapse(rows):
     """Fasst gleiche aufeinanderfolgende Zeilen (suite/level/subject/result/
     grund) zu einer Zeile mit Nx-Zähler zusammen (Anzahl = Summe,
-    Epoch = erste des Laufs)."""
-    out = []  # [epoch, suite, level, subject, result, count, basis]
-    for epoch, suite, level, subject, result, reason in rows:
+    Zeit = erste des Laufs)."""
+    out = []  # [time, suite, level, subject, result, count, basis]
+    for tstr, suite, level, subject, result, reason in rows:
         count, base = _split_count(reason)
         if (out and out[-1][1:5] == [suite, level, subject, result]
                 and out[-1][6] == base):
             out[-1][5] += count
         else:
-            out.append([epoch, suite, level, subject, result, count, base])
+            out.append([tstr, suite, level, subject, result, count, base])
     lines = []
-    for epoch, suite, level, subject, result, count, base in out:
+    for tstr, suite, level, subject, result, count, base in out:
         if count > 1:
             reason = ("%dx %s" % (count, base)) if base else ("%dx" % count)
         else:
             reason = base
-        lines.append((epoch, suite, level, subject, result, reason))
+        lines.append((tstr, suite, level, subject, result, reason))
     return lines
 
 
@@ -166,7 +194,9 @@ def migrate_legacy(an_dir):
                     f.write(LOG_TABLE + "\n")
                     f.write(LOG_TABLE_SEP + "\n")
                 for row in _collapse(rows):
-                    f.write("| " + " | ".join(row) + " |\n")
+                    f.write("| %s | %s | %s | %s | %s | %s |\n"
+                            % (row[0], row[1], row[2], row[3],
+                               _res_disp(row[4]), row[5]))
             os.remove(old)
         except OSError:
             pass
@@ -209,7 +239,7 @@ def build_report(title, show_suite, events):
             continue
         st = stats.setdefault((suite, subject), {
             "attempts": 0, "pass": 0, "fail": 0, "timeout": 0,
-            "levels": set(), "reasons": Counter(), "last": 0,
+            "levels": set(), "reasons": Counter(), "last": "",
         })
         st["attempts"] += 1
         st["levels"].add(level)
@@ -223,7 +253,7 @@ def build_report(title, show_suite, events):
             part = part.strip()
             if part:
                 st["reasons"][part] += 1
-        st["last"] = max(st["last"], int(ts) if ts.isdigit() else 0)
+        st["last"] = max(st["last"], ts)
     avg = _score_avg(events)
     n_att = sum(s["attempts"] for s in stats.values())
     n_pass = sum(s["pass"] for s in stats.values())
@@ -291,9 +321,7 @@ def build_report(title, show_suite, events):
                    % (suite, ",".join(sorted(st["levels"])), st["attempts"],
                       st["pass"], st["fail"], st["timeout"], ser))
         if st["last"]:
-            out.append("- Letzte Aktivität: %s"
-                       % time.strftime("%Y-%m-%d %H:%M:%S",
-                                       time.localtime(st["last"])))
+            out.append("- Letzte Aktivität: %s" % st["last"])
         if st["reasons"]:
             out.append("- Häufige Fehler (Top %d):" % min(5, len(st["reasons"])))
             for reason, cnt in st["reasons"].most_common(5):

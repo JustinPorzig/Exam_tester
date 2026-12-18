@@ -56,8 +56,11 @@ Append-Only-Ereignis-Log:
 - C-Prüfung → `<repo>/state/analytics/c_events.md`
 - alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.md`
 
-Log-Zeilen (Markdown-Tabelle): `epoch | suite | level | subject | result | reason`
-(`result ∈ PASS|FAIL|TIMEOUT|EXAM_END`). Nach jedem Exam (bzw. Timeout/Abbruch)
+Log-Zeilen (Markdown-Tabelle): `time | suite | level | subject | result | reason`
+(`time` = lesbare Zeit `JJJJ-MM-TT HH:MM:SS`; alte Epoch-Zahlen werden beim
+nächsten Exam automatisch umgewandelt. `result ∈ ✅ PASS|❌ FAIL|⏰ TIMEOUT|
+🏁 EXAM_END`; beim Exam-Ende nennt `reason` die Ursache: `🛑 aborted` bzw.
+`⏰ time limit reached`, sonst `score=…;done=…`). Nach jedem Exam (bzw. Timeout/Abbruch)
 werden gleiche aufeinanderfolgende Zeilen zu einer Zeile mit Nx-Zähler
 verdichtet: `reason` kann dann einen Zähler tragen, z. B.
 `8x compile-error` (= 8× derselbe Grund) bzw. `8x` (8× richtig, ohne Grund).

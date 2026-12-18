@@ -84,10 +84,28 @@ static char g_suite[256];
 #define MATURE_STREAK 10   /* Serien ohne Fehler → Gewicht × MATURE_FACTOR */
 #define MATURE_FACTOR 0.1  /* Auswahl-Gewicht für gemeisterte Subjects */
 /* Titel + Tabellen-Kopf/-Trennzeile des Ereignis-Logs (Markdown-Tabelle;
- * Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen via epoch-Prüfung). */
-#define LOG_HEADER "# Ereignis-Log – C-Prüfung (append-only; gleiche Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)"
-#define LOG_TABLE      "| epoch | suite | level | subject | result | reason |"
+ * Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen: deren erste
+ * Zelle ist der Spaltenname ('time'/'epoch') oder besteht nur aus '-'). */
+#define LOG_HEADER "# Event log – C exam (append-only; identical rows are compacted to an Nx row after each exam)"
+#define LOG_TABLE      "| time | suite | level | subject | result | reason |"
 #define LOG_TABLE_SEP  "| --- | --- | --- | --- | --- | --- |"
+
+/* Result → Anzeigeform mit Status-Icon (Datei-Form des Logs). Der Parser
+ * entfernt das Icon wieder, interne Vergleiche nutzen Klartext-Werte. */
+static const char *res_display(const char *r)
+{
+    if (r == NULL)
+        return "-";
+    if (strcmp(r, "PASS") == 0)
+        return "✅ PASS";
+    if (strcmp(r, "FAIL") == 0)
+        return "❌ FAIL";
+    if (strcmp(r, "TIMEOUT") == 0)
+        return "⏰ TIMEOUT";
+    if (strcmp(r, "EXAM_END") == 0)
+        return "🏁 EXAM_END";
+    return r;
+}
 
 static double mono_now(void)
 {
@@ -251,7 +269,8 @@ static long count_prefix(const char *s, const char **base_out)
     return 1;
 }
 
-/* true, wenn s nur aus Ziffern besteht (epoch-Feld einer Datenzeile). */
+/* true, wenn s nur aus Ziffern besteht (Legacy-epoch-Feld einer Datenzeile;
+ * wird beim Verdichten in ein lesbares Zeit-Feld umgewandelt). */
 static int is_epoch(const char *s)
 {
     if (*s == '\0')
@@ -262,11 +281,39 @@ static int is_epoch(const char *s)
     return 1;
 }
 
-/* Zerlegt eine Ereignis-Log-Zeile in 6 Felder (0=epoch 1=suite 2=level
+/* true für "Möbel"-Zellen der ersten Spalte: leer, Spaltenname
+ * ('time'/'epoch') oder nur Bindestriche (Trennzeile). */
+static int is_furniture(const char *s)
+{
+    if (*s == '\0')
+        return 1;
+    if (strcmp(s, "time") == 0 || strcmp(s, "epoch") == 0)
+        return 1;
+    for (; *s != '\0'; s++)
+        if (*s != '-')
+            return 0;
+    return 1;
+}
+
+/* Entfernt ein vorangestelltes Status-Icon aus dem result-Feld
+ * ("✅ PASS" → "PASS"); interne Werte bleiben so Klartext. */
+static void strip_icon(char *s)
+{
+    char *p = s;
+    while (*p != '\0' && (unsigned char)*p > 127)
+        p++;
+    while (*p == ' ')
+        p++;
+    if (p != s)
+        memmove(s, p, strlen(p) + 1);
+}
+
+/* Zerlegt eine Ereignis-Log-Zeile in 6 Felder (0=time 1=suite 2=level
  * 3=subject 4=result 5=reason). Akzeptiert das Markdown-Tabellen-Format
  * ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
- * Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
- * nicht numerisch) und unvollständige Zeilen liefern 0. */
+ * Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen und
+ * unvollständige Zeilen liefern 0. Das result-Feld wird auf den
+ * Klartext-Wert bereinigt (Status-Icon entfernt). */
 static int parse_log_line(char *line, char *fields[6])
 {
     line[strcspn(line, "\r\n")] = '\0';
@@ -312,30 +359,32 @@ static int parse_log_line(char *line, char *fields[6])
             fields[i] = cell;
         }
     }
-    if (!is_epoch(fields[0]))
+    if (is_furniture(fields[0]))
         return 0;
+    strip_icon(fields[4]);
     return 6;
 }
 
 /* Schreibt eine (verdichtete) Ereignis-Zeile als Markdown-Tabellenzeile:
  * count > 1 → "Nx"-Zähler im reason-Feld ("8x foo" bzw. "8x" bei leerem
- * Grund). */
-static void write_run_line(FILE *out, const char *epoch, const char *suite,
+ * Grund). Das result-Feld erscheint mit Status-Icon (res_display). */
+static void write_run_line(FILE *out, const char *tstr, const char *suite,
                            const char *level, const char *subject,
                            const char *result, long count, const char *base)
 {
     if (count > 1)
-        fprintf(out, "| %s | %s | %s | %s | %s | %ldx%s%s |\n", epoch, suite,
-                level, subject, result, count,
+        fprintf(out, "| %s | %s | %s | %s | %s | %ldx%s%s |\n", tstr, suite,
+                level, subject, res_display(result), count,
                 (base[0] != '\0') ? " " : "", base);
     else
-        fprintf(out, "| %s | %s | %s | %s | %s | %s |\n", epoch, suite, level,
-                subject, result, base);
+        fprintf(out, "| %s | %s | %s | %s | %s | %s |\n", tstr, suite, level,
+                subject, res_display(result), base);
 }
 
 /* Verdichtet ein Ereignis-Log zeilenweise: gleiche aufeinanderfolgende Zeilen
  * (suite/level/subject/result/grund) → eine Zeile mit Nx-Zähler (Anzahl =
- * Summe, Epoch = erste des Laufs). Schreibt nach out_path als Markdown-
+ * Summe, Zeit = erste des Laufs). Legacy-epoch-Zahlen werden dabei in
+ * lesbare Zeit-Felder umgewandelt. Schreibt nach out_path als Markdown-
  * Tabelle (inkl. Titel + Tabellen-Kopf). Best effort – wirft nie in die
  * Prüfung. */
 static void compact_file(const char *in_path, const char *out_path)
@@ -356,7 +405,7 @@ static void compact_file(const char *in_path, const char *out_path)
     char line[4200];
     while (fgets(line, sizeof(line), in) != NULL)
     {
-        /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
+        /* Spalten: 0=time 1=suite 2=level 3=subject 4=result 5=reason */
         char *fields[6] = {NULL};
         if (parse_log_line(line, fields) == 0)
             continue;
@@ -376,7 +425,15 @@ static void compact_file(const char *in_path, const char *out_path)
         if (p_count > 0)
             write_run_line(out, p_epoch, p_suite, p_level, p_subject,
                            p_result, p_count, p_base);
-        snprintf(p_epoch, sizeof(p_epoch), "%s", fields[0]);
+        /* Legacy-epoch-Zahlen in lesbare Zeit-Felder umwandeln */
+        if (is_epoch(fields[0]))
+        {
+            time_t t = (time_t)atol(fields[0]);
+            struct tm *tmv = localtime(&t);
+            strftime(p_epoch, sizeof(p_epoch), "%Y-%m-%d %H:%M:%S", tmv);
+        }
+        else
+            snprintf(p_epoch, sizeof(p_epoch), "%s", fields[0]);
         snprintf(p_suite, sizeof(p_suite), "%s", fields[1]);
         snprintf(p_level, sizeof(p_level), "%s", fields[2]);
         snprintf(p_subject, sizeof(p_subject), "%s", fields[3]);
@@ -427,9 +484,9 @@ static void init_analytics(void)
     }
 }
 
-/* hängt eine Ereignis-Zeile an: epoch, suite, level, subject, result,
- * reason (Markdown-Tabellenzeile; '|' im Grund wird zu ' '; Best effort –
- * wirft nie in die Prüfung). */
+/* hängt eine Ereignis-Zeile an: time, suite, level, subject, result,
+ * reason (Markdown-Tabellenzeile; '|' im Grund wird zu ' '; das result-Feld
+ * bekommt sein Status-Icon; Best effort – wirft nie in die Prüfung). */
 static void record_event(const char *subject, const char *level,
                         const char *result, const char *reason)
 {
@@ -455,10 +512,15 @@ static void record_event(const char *subject, const char *level,
         }
     }
     clean[j] = '\0';
-    fprintf(f, "| %ld | %s | %s | %s | %s | %s |\n", (long)time(NULL),
+    time_t now = time(NULL);
+    struct tm *tmv = localtime(&now);
+    char tstr[32];
+    strftime(tstr, sizeof(tstr), "%Y-%m-%d %H:%M:%S", tmv);
+    fprintf(f, "| %s | %s | %s | %s | %s | %s |\n", tstr,
             (g_suite[0] != '\0') ? g_suite : "-",
             (level != NULL) ? level : "-",
-            (subject != NULL) ? subject : "-", result, clean);
+            (subject != NULL) ? subject : "-",
+            (result != NULL) ? res_display(result) : "-", clean);
     fclose(f);
 }
 
@@ -475,7 +537,7 @@ static int streak_of(const char *subject)
     int run = 0;
     while (fgets(line, sizeof(line), f) != NULL)
     {
-        /* Spalten: 0=epoch 1=suite 2=level 3=subject 4=result 5=reason */
+        /* Spalten: 0=time 1=suite 2=level 3=subject 4=result 5=reason */
         char *fields[6];
         if (parse_log_line(line, fields) == 0)
             continue;
@@ -968,6 +1030,8 @@ int main(int argc, char **argv)
     char level_results[NUM_LEVELS][256];
     for (int i = 0; i < NUM_LEVELS; i++)
         snprintf(level_results[i], 256, "-");
+    int abort_exam = 0;   /* Nutzer hat abgebrochen (q / EOF / Ctrl+C) */
+    int timeout_hit = 0;  /* Gesamtes Zeitlimit erreicht */
     for (int level = 1; level <= NUM_LEVELS; level++)
     {
         if (g_time_up || time_left() <= 0)
@@ -1112,8 +1176,8 @@ int main(int argc, char **argv)
                   "  do you advance to the next level.\n"));
 
         char input[256];
-        int abort_exam = 0;
-        int timeout_hit = 0;
+        abort_exam = 0;
+        timeout_hit = 0;
         int passed = 0;
         int attempts = 0;
         for (;;)
@@ -1245,9 +1309,13 @@ int main(int argc, char **argv)
     printf("============================================================\n");
     write_state(TR("BEENDET", "FINISHED"));
     {
-        char end_reason[256];
-        snprintf(end_reason, sizeof(end_reason), "score=%d/%d;done=%d/%d",
-                 g_score, POINTS_PER_QUESTION * NUM_LEVELS,
+        /* Grund des Exam-Endes: Abbruch / Zeitlimit / regulär */
+        const char *end_cause = (abort_exam) ? "🛑 aborted;"
+                              : (timeout_hit) ? "⏰ time limit reached;"
+                                              : "";
+        char end_reason[288];
+        snprintf(end_reason, sizeof(end_reason), "%sscore=%d/%d;done=%d/%d",
+                 end_cause, g_score, POINTS_PER_QUESTION * NUM_LEVELS,
                  g_levels_done, NUM_LEVELS);
         record_event("_exam_end", "-", "EXAM_END", end_reason);
     }

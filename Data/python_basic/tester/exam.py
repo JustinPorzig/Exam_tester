@@ -75,11 +75,22 @@ MATURE_STREAK = 10
 MATURE_FACTOR = 0.1
 
 # Titel + Tabellen-Kopf/-Trennzeile des Ereignis-Logs (Markdown-Tabelle;
-# Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen via epoch-Prüfung).
-LOG_HEADER = ("# Ereignis-Log – Python-Prüfungen (append-only; gleiche "
-              "Zeilen werden nach jedem Exam zu einer Nx-Zeile verdichtet)")
-LOG_TABLE = "| epoch | suite | level | subject | result | reason |"
+# Parser überspringen '#'/Leerzeilen sowie Kopf-/Trennzeilen: deren erste
+# Zelle ist der Spaltenname ('time'/'epoch') oder besteht nur aus '-').
+LOG_HEADER = ("# Event log – Python exams (append-only; identical rows are "
+              "compacted to an Nx row after each exam)")
+LOG_TABLE = "| time | suite | level | subject | result | reason |"
 LOG_TABLE_SEP = "| --- | --- | --- | --- | --- | --- |"
+
+# Result → Anzeigeform mit Status-Icon (Datei-Form des Logs). Der Parser
+# entfernt das Icon wieder, interne Vergleiche nutzen Klartext-Werte.
+_RES_DISPLAY = {"PASS": "✅ PASS", "FAIL": "❌ FAIL",
+                "TIMEOUT": "⏰ TIMEOUT", "EXAM_END": "🏁 EXAM_END"}
+
+
+def _res_disp(result):
+    """Klartext-Result → Anzeigeform mit Status-Icon (unbekannt: unverändert)."""
+    return _RES_DISPLAY.get(result, result)
 
 _COUNT_PREFIX = re.compile(r"^(\d+)x(?: (.*))?$")
 
@@ -99,11 +110,13 @@ def analytics_events_path():
 
 
 def _parse_line(line):
-    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (epoch, suite, level,
+    """Zerlegt eine Ereignis-Log-Zeile in 6 Felder (time, suite, level,
     subject, result, reason). Akzeptiert das Markdown-Tabellen-Format
     ('|'-getrennt, Zellen werden getrimmt) sowie das Legacy-Tab-Format.
-    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen (epoch
-    nicht numerisch) und unvollständige Zeilen liefern None."""
+    Leerzeilen, Kommentarzeilen ('#'), Tabellen-Kopf/-Trennzeilen und
+    unvollständige Zeilen liefern None. Legacy-epoch-Zahlen werden in ein
+    lesbares Zeit-Feld umgewandelt, das result-Feld auf den Klartext-Wert
+    bereinigt (Status-Icon entfernt)."""
     line = line.rstrip("\n")
     stripped = line.strip()
     if not stripped or stripped.startswith("#"):
@@ -115,8 +128,24 @@ def _parse_line(line):
         parts = [c.strip() for c in s.split("|")]
     else:
         parts = line.split("\t")
-    if len(parts) < 6 or not parts[0].isdigit():
+    if len(parts) < 6:
         return None
+    p0 = parts[0]
+    # Kopfzeile ('time'/'epoch'), Trennzeile ('---') oder leer → überspringen
+    if not p0 or p0 in ("time", "epoch") or set(p0) <= {"-"}:
+        return None
+    # Legacy-epoch-Zahl in lesbare Zeit umwandeln
+    if p0.isdigit():
+        parts[0] = time.strftime("%Y-%m-%d %H:%M:%S",
+                                 time.localtime(int(p0)))
+    # Status-Icon aus dem result-Feld entfernen ("✅ PASS" → "PASS")
+    r = parts[4]
+    i = 0
+    while i < len(r) and ord(r[i]) > 127:
+        i += 1
+    while i < len(r) and r[i] == " ":
+        i += 1
+    parts[4] = r[i:]
     return tuple(parts[:6])
 
 
@@ -172,7 +201,9 @@ def compact_log():
                 f.write(LOG_TABLE + "\n")
                 f.write(LOG_TABLE_SEP + "\n")
                 for row in _collapse(rows):
-                    f.write("| " + " | ".join(row) + " |\n")
+                    f.write("| %s | %s | %s | %s | %s | %s |\n"
+                            % (row[0], row[1], row[2], row[3],
+                               _res_disp(row[4]), row[5]))
         if os.path.isfile(legacy):
             os.remove(legacy)
     except Exception:
@@ -185,9 +216,10 @@ _FAIL_LINE = re.compile(r"^\s+FAIL\s*:\s*(.*)$")
 
 
 def record_event(subject, level, result, reason=""):
-    """Hängt eine Ereignis-Zeile an (Markdown-Tabellenzeile: epoch | suite |
-    level | subject | result | reason; '|' im Grund wird zu ' '). Best
-    effort – wirft nie in die Prüfung."""
+    """Hängt eine Ereignis-Zeile an (Markdown-Tabellenzeile: time | suite |
+    level | subject | result | reason; '|' im Grund wird zu ' '; das
+    result-Feld bekommt sein Status-Icon). Best effort – wirft nie in
+    die Prüfung."""
     try:
         path = analytics_events_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -198,8 +230,8 @@ def record_event(subject, level, result, reason=""):
                 f.write(LOG_TABLE + "\n")
                 f.write(LOG_TABLE_SEP + "\n")
             f.write("| %s | %s | %s | %s | %s | %s |\n" % (
-                int(time.time()), g_suite, str(level), str(subject),
-                str(result),
+                time.strftime("%Y-%m-%d %H:%M:%S"), g_suite, str(level),
+                str(subject), _res_disp(result),
                 " ".join(str(reason).split()).replace("|", " ")[:300]))
     except OSError:
         pass
@@ -410,7 +442,7 @@ def grade(ex_dir, ws, cand_path):
     except subprocess.TimeoutExpired:
         print(tr(f">>> Bewertung-Timeout nach {timeout_s} Sekunden – 0 Punkte.",
                  f">>> Grading timeout after {timeout_s} seconds – 0 points."))
-        return ("TIMEOUT", f"timeout nach {timeout_s}s")
+        return ("TIMEOUT", f"timeout after {timeout_s}s")
 
 
 def banner(num_levels):
@@ -520,6 +552,8 @@ def main():
 
     level_results = ["-"] * num_levels
     levels_done = 0
+    abort_exam = False   # Nutzer hat abgebrochen (q / EOF / Ctrl+C)
+    timeout_hit = False  # Gesamtes Zeitlimit erreicht
     for i, level_name in enumerate(levels):
         if g_time_up or time_left() <= 0:
             print(tr("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.",
@@ -684,9 +718,17 @@ def main():
              f"  Result saved to: {result_path}"))
     print("============================================================")
     write_state(levels_done, tr("BEENDET", "FINISHED"))
+    # Grund des Exam-Endes: Abbruch / Zeitlimit / regulär
+    if abort_exam:
+        end_cause = "🛑 aborted;"
+    elif timeout_hit:
+        end_cause = "⏰ time limit reached;"
+    else:
+        end_cause = ""
     record_event("_exam_end", "-", "EXAM_END",
-                 "score=%d/%d;done=%d/%d" % (g_score, TOTAL_POINTS,
-                                             levels_done, num_levels))
+                 "%sscore=%d/%d;done=%d/%d" % (end_cause, g_score,
+                                               TOTAL_POINTS, levels_done,
+                                               num_levels))
     compact_log()
     refresh_reports()
     return 0
