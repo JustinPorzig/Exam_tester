@@ -1,82 +1,82 @@
-# tools/ – Generierung der Suiten challenging_python & indepth_python
+# tools/ – generators for the challenging_python & indepth_python suites
 
-Die beiden 42exam.net-Suiten `Data/challenging_python` (Rank 05) und
-`Data/indepth_python` (Rank 06) werden **datengesteuert** erzeugt:
+The two 42exam.net suites `Data/challenging_python` (Rank 05) and
+`Data/indepth_python` (Rank 06) are generated **from data**:
 
-| Datei | Zweck |
+| File | Purpose |
 |---|---|
-| `scrape_42exam.py` | Lädt die aktuellen Subject-Definitionen von `https://rank05.42exam.net/js/data.js` bzw. `rank06.…` und schreibt sie als `data/rankNN.json`. |
-| `data/rank05.json`, `data/rank06.json` | Gescrapter Snapshot (Stand 2026-12): Rank 05 = 9 Subjects, Rank 06 = 9 Subjects. |
-| `harness_extra.py` | Handgepflegte, zusätzlich geprüfte Testfälle pro Subject (wird in die generierten `harness.py` eingebaut). |
-| `gen_exams.py` | Erzeugt aus den JSONs + `harness_extra.py` die kompletten Suiten: `subjects/levelN/<name>/{assignment_en,assignment_de,type,candidate_file,harness.py}`, `tester/{exam.py,testlib.py}`, `run_tests.sh`, `Makefile`. Idempotent – mehrfach ausführbar. |
-| `error_report.py` | Verdichtet die Append-Only-Ereignis-Logs (`state/analytics/*.md`) zu den Error-Reports `state/reports/c_exam_errors.md` + `python_errors.md`. Wird nach jeder Prüfung von `start.sh` aufgerufen; manuell: `make reports`. |
+| `scrape_42exam.py` | Downloads the current subject definitions from `https://rank05.42exam.net/js/data.js` resp. `rank06.…` and writes them as `data/rankNN.json`. |
+| `data/rank05.json`, `data/rank06.json` | Scraped snapshot (as of 2026-12): Rank 05 = 9 subjects, Rank 06 = 9 subjects. |
+| `harness_extra.py` | Hand-maintained extra test cases per subject (built into the generated `harness.py`). |
+| `gen_exams.py` | Generates the complete suites from the JSONs + `harness_extra.py`: `subjects/levelN/<name>/{assignment_en,assignment_de,type,candidate_file,harness.py}`, `tester/{exam.py,testlib.py}`, `run_tests.sh`, `Makefile`. Idempotent – safe to run repeatedly. |
+| `error_report.py` | Compacts the append-only event logs (`state/analytics/*.md`) into the error reports `state/reports/c_exam_errors.md` + `python_errors.md`. Called by `start.sh` after every exam; manually: `make reports`. |
 
 ## Regeneration
 
 ```sh
-# 1) (optional) Site-Daten aktualisieren – nur wenn die Seite sich ändert:
+# 1) (optional) refresh site data – only if the site changed:
 python3 tools/scrape_42exam.py
 
-# 2) Suiten neu erzeugen:
+# 2) regenerate the suites:
 python3 tools/gen_exams.py
 
-# 3) Prüfen:
+# 3) verify:
 make verify
 ```
 
-## Wichtig / limitations
+## Important / limitations
 
-- **refs/ werden NICHT generiert** – die 18 Referenzlösungen
-  (`Data/challenging_python/refs/`, `Data/indepth_python/refs/`) sind
-  handgeschrieben und überleben die Regeneration.
-- **Neue Subjects** (die Seite wächst; z. B. tauchte Ende 2026 ein
-  9. Rank-05-Subject `py_union_find_class` auf) erzeugen ohne Pflege nur
-  einen kaputten Harness. Sobald ein neues Subject gescrappt wird, muss
-  in `gen_exams.py` eingetragen werden: `FUNC_NAMES` (Namensvarianten),
-  ggf. `CLASS_BASED` / `TWO_FUNC` / `SORT_OUT`, in `harness_extra.py`
-  zusätzliche Testfälle – plus eine handgeschriebene Referenz in `refs/`.
-- Subjects mit Site-Flag `unverified: true` (z. B. `py_union_find_class`,
-  Rank 05) sind Aufträge, deren Signatur die Seite selbst noch nicht bestätigt
-  hat („pending confirmation"). Harnesses prüfen solche Subjects nur gegen die
-  Invarianten, die die Site-Beispiele belegen (bei `py_union_find_class`:
-  konstruktionsloser Aufruf `UnionFind()`, `connected` → bool; der Rückgabewert
-  von `union` bleibt bewusst ungeprüft).
-- `gen_exams.py` patcht `Data/python_basic/tester/testlib.py` und
-  `Data/python_medium/tester/testlib.py` (ergänzt `run_examples_ns` und
-  `sort_lists` in `check()`); der Patch ist idempotent (Anker-Checks).
-- `Data/python_basic/tester/exam.py` ist die **einzige Quelle** für exam.py –
-  `gen_exams.py` spiegelt sie nach `python_medium` und kopiert sie an
-  `challenging_python`/`indepth_python`. Niemals die Kopien separat editieren.
+- **refs/ are NOT generated** – the 18 reference solutions
+  (`Data/challenging_python/refs/`, `Data/indepth_python/refs/`) are
+  hand-written and survive regeneration.
+- **New subjects** (the site grows; e.g. a 9th Rank-05 subject
+  `py_union_find_class` appeared in late 2026) produce a broken harness
+  without maintenance. As soon as a new subject is scraped, register it in
+  `gen_exams.py`: `FUNC_NAMES` (name variants), possibly `CLASS_BASED` /
+  `TWO_FUNC` / `SORT_OUT`, extra test cases in `harness_extra.py` – plus a
+  hand-written reference in `refs/`.
+- Subjects with the site flag `unverified: true` (e.g. `py_union_find_class`,
+  Rank 05) are assignments whose signature the site itself has not yet
+  confirmed ("pending confirmation"). Harnesses test such subjects only
+  against the invariants the site examples prove (for `py_union_find_class`:
+  constructor-less call `UnionFind()`, `connected` → bool; the return value
+  of `union` is deliberately left unchecked).
+- `gen_exams.py` patches `Data/python_basic/tester/testlib.py` and
+  `Data/python_medium/tester/testlib.py` (adds `run_examples_ns` and
+  `sort_lists` to `check()`); the patch is idempotent (anchor checks).
+- `Data/python_basic/tester/exam.py` is the **single source** for exam.py –
+  `gen_exams.py` mirrors it to `python_medium` and copies it to
+  `challenging_python`/`indepth_python`. Never edit the copies separately.
 
-## Error-Reports & Streak-Gewichtung (Kandidaten-Analyse)
+## Error reports & streak weighting (candidate analytics)
 
-Jeder Bewertungsversuch der fünf Prüfungen hängt eine Zeile an ein
-Append-Only-Ereignis-Log:
+Every grading attempt of the five exams appends one line to an append-only
+event log:
 
-- C-Prüfung → `<repo>/state/analytics/c_events.md`
-- alle vier Python-Prüfungen → `<repo>/state/analytics/python_events.md`
+- C exam → `<repo>/state/analytics/c_events.md`
+- all four Python exams → `<repo>/state/analytics/python_events.md`
 
-Log-Zeilen (Markdown-Tabelle): `time | suite | level | subject | result | reason`
-(`time` = lesbare Zeit `JJJJ-MM-TT HH:MM:SS`; alte Epoch-Zahlen werden beim
-nächsten Exam automatisch umgewandelt. `result ∈ ✅ PASS|❌ FAIL|⏰ TIMEOUT|
-🏁 EXAM_END`; beim Exam-Ende nennt `reason` die Ursache: `🛑 aborted` bzw.
-`⏰ time limit reached`, sonst `score=…;done=…`). Nach jedem Exam (bzw. Timeout/Abbruch)
-werden gleiche aufeinanderfolgende Zeilen zu einer Zeile mit Nx-Zähler
-verdichtet: `reason` kann dann einen Zähler tragen, z. B.
-`8x compile-error` (= 8× derselbe Grund) bzw. `8x` (8× richtig, ohne Grund).
-Der Aggregator blasen diese Zähler beim Auswerten wieder auf – Statistik und
-Streak-Regel bleiben exakt.
+Log lines (Markdown table): `time | suite | level | subject | result | reason`
+(`time` = human-readable `YYYY-MM-DD HH:MM:SS`; legacy epoch numbers are
+converted automatically at the next exam. `result ∈ ✅ PASS|❌ FAIL|⏰ TIMEOUT|
+🏁 EXAM_END`; at exam end `reason` names the cause: `🛑 aborted` resp.
+`⏰ time limit reached`, otherwise `score=…;done=…`). After every exam (resp.
+timeout/abort), identical consecutive lines are compacted into one line with
+an Nx counter: `reason` may then carry a counter, e.g.
+`8x compile-error` (= 8× the same reason) resp. `8x` (8× correct, no reason).
+The aggregator expands these counters again when evaluating – statistics and
+the streak rule stay exact.
 
-`tools/error_report.py` verdichtet diese Logs zu zwei Markdown-Reports
+`tools/error_report.py` compacts these logs into two Markdown reports
 (`state/reports/c_exam_errors.md`, `state/reports/python_errors.md`) –
-wird nach jeder Prüfung automatisch aufgerufen (start.sh) bzw. manuell
-via `make reports`. Je mehr Prüfungen stattfinden, desto ausführlicher
-werden die Reports; Reset = `state/analytics/*.md` löschen. Legacy-Logs
-(`*.tsv`) werden beim ersten Zugriff einmalig automatisch migriert.
+called automatically after every exam (start.sh) resp. manually
+via `make reports`. The more exams are taken, the richer the reports get;
+reset = delete `state/analytics/*.md`. Legacy logs (`*.tsv`) are migrated
+once automatically on first access.
 
-**Streak-Regel:** `MATURE_STREAK = 10`, `MATURE_FACTOR = 0.1` – ein Subject,
-das 10× in Folge ohne Fehler richtig beantwortet wurde, erhält beim nächsten
-Exam-Start nur noch 0.1-faches Auswahl-Gewicht (~10× seltener gestellt).
-Dieselben Werte stehen in `tools/error_report.py`,
-`Data/python_basic/tester/exam.py` (→ gespiegelt via `gen_exams.py`) und
+**Streak rule:** `MATURE_STREAK = 10`, `MATURE_FACTOR = 0.1` – a subject
+answered correctly 10× in a row without any wrong attempt receives only
+0.1× selection weight at the next exam start (~10× less often). The same
+values live in `tools/error_report.py`,
+`Data/python_basic/tester/exam.py` (→ mirrored via `gen_exams.py`) and
 `Data/c_exam/tester/exam.c`.

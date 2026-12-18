@@ -1,26 +1,28 @@
-# Study Sheets – Lernmaterial / Study material
+# Study Sheets – learning material
 
-Diese Dateien sind **Lernmaterial** und gehören zu **keiner** Bewertung.
-Sie stammen 1:1 aus dem öffentlichen Repo
+These files are **learning material** and are **not** part of any grading.
+They come 1:1 from the public repo
 [Telal/Exam-42](https://codeberg.org/Telal/Exam-42)
-(codeberg.org/Telal/Exam-42) und werden mit Quellenangabe hier übernommen.
+(codeberg.org/Telal/Exam-42) and are reproduced here with attribution.
 
-## Mapping: Peer-Exam → unsere Suite
+## Mapping: peer exam → our suite
 
-| Unsere Suite (`Data/…`) | Peer-Ordner | Inhalt |
+| Our suite (`Data/…`) | Peer folder | Content |
 |---|---|---|
-| `python_basic` | `Exam-03` | `STUDYSHEET.md` (neue Built-ins) + `PYTHON_BUILTINS_INTERNALS.py` (Re-Implementierungen) |
-| `python_medium` | `Exam-04` | wie oben |
-| `challenging_python` | `Exam-05` | wie oben |
-| `indepth_python` | `Exam-06` | wie oben |
+| `python_basic` | `Exam-03` | `STUDYSHEET.md` (new built-ins) + `PYTHON_BUILTINS_INTERNALS.py` (re-implementations) |
+| `python_medium` | `Exam-04` | same as above |
+| `challenging_python` | `Exam-05` | same as above |
+| `indepth_python` | `Exam-06` | same as above |
 
-## Hinweise
+## Notes
 
-- Die `STUDYSHEET.md` sind **Delta-Sheets**: Jedes Sheet beschreibt nur, was
-  gegenüber dem vorherigen Exam neu ist — in der Reihenfolge 03 → 04 → 05 → 06 lesen.
-- Des Peers `Exam-05` enthielt zusätzlich eine `py_room_scheduler_no_sort.py`-
-  Variante (alternative Schreibweise). Wir liefern diese Variante **nicht** als
-  Subject aus — die Harnesses akzeptieren ohnehin jeden Stil (siehe Haupt-README,
-  „Notes": Bewertung ist verhaltensbasiert, nicht stilbindung).
-- `PYTHON_BUILTINS_INTERNALS.py` implementiert die relevanten Built-ins nach —
-  zum Nachschlagen/Experimentieren, nicht Teil der Prüfung.
+- The `STUDYSHEET.md` files are **delta sheets**: each sheet describes only
+  what is new compared to the previous exam — read them in the order
+  03 → 04 → 05 → 06.
+- The peer's `Exam-05` additionally contained a
+  `py_room_scheduler_no_sort.py` variant (alternative writing style). We do
+  **not** ship this variant as a subject — the harnesses accept any style
+  anyway (see the main README, "Notes": grading is behaviour-based, not
+  style-bound).
+- `PYTHON_BUILTINS_INTERNALS.py` implements the relevant built-ins from
+  scratch — for lookup and experimentation, not part of any exam.

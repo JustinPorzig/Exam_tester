@@ -18,6 +18,28 @@
 > [42exam.net](https://42exam.net): the C pool, the Python Basic pool, the
 > Python Medium pool, the Challenging Python pool and the In Depth Python pool.
 
+## Contents
+
+- [📚 What's inside](#-whats-inside)
+- [🧩 Subject pools](#-subject-pools)
+- [📚 Study sheets](#-study-sheets)
+- [✨ Features](#-features)
+- [🧰 Requirements](#-requirements)
+- [🚀 Quick start](#-quick-start)
+- [🖊 Where do I write?](#-where-do-i-write)
+- [🌍 Switching the language (DE/EN)](#-switching-the-language-deen)
+- [🎮 How an exam run works](#-how-an-exam-run-works)
+- [📊 Error analysis](#-error-analysis)
+- [📏 Rules](#-rules-identical-for-all-five-exams)
+- [⏱️ Time display](#-time-display)
+- [🔧 Environment variables](#-environment-variables)
+- [✅ Verify your environment](#-verify-your-environment)
+- [📁 Project layout](#-project-layout)
+- [🛠 Regenerating the challenging/indepth suites](#-regenerating-the-challengingindepth-suites)
+- [❓ FAQ / Troubleshooting](#-faq--troubleshooting)
+- [📝 Notes](#-notes)
+- [License](#license)
+
 ## 📚 What's inside
 
 | Exam | Levels | Score split | Subjects | Start |
@@ -94,20 +116,14 @@ conveniences (`make c` / `make pybasic` / `make pymedium` / `make challenging` /
 
 </details>
 
-## 📚 Study sheets / Lernmaterial
+## 📚 Study sheets
 
-`Docs/studysheets/` enthält Lernmaterial zu den vier Python-Pools: pro Pool ein
-`STUDYSHEET.md` (Delta-Übersicht der Built-ins, die das jeweilige Exam einführt)
-und ein `PYTHON_BUILTINS_INTERNALS.py` (Nach-implementierungen der relevanten
-Built-ins). Quelle: Study-Sheets aus dem öffentlichen Repo
-[Telal/Exam-42](https://codeberg.org/Telal/Exam-42)
-(codeberg.org/Telal/Exam-42), mit Quellenangabe übernommen — siehe
-[Docs/studysheets/README.md](Docs/studysheets/README.md). Sie sind **nicht**
-Bestandteil einer Bewertung.
-
-Die Bewertung ist **stil-agnostisch**: Die Harnesses prüfen Verhalten, nicht
-Code-Form — jede Schreibweise, die die Tests besteht, bekommt volle Punkte
-(kein Source-Scanning, keine erzwungenen Idiome).
+`Docs/studysheets/` contains learning material for the four Python pools: per pool
+a `STUDYSHEET.md` (delta overview of the built-ins the respective exam introduces)
+and a `PYTHON_BUILTINS_INTERNALS.py` (re-implementations of the relevant built-ins).
+Source: study sheets from the public repo [Telal/Exam-42](https://codeberg.org/Telal/Exam-42),
+reproduced here with attribution — see [Docs/studysheets/README.md](Docs/studysheets/README.md).
+They are **not** part of any grading. Grading is style-agnostic — see **Notes** below.
 
 ## ✨ Features
 
@@ -152,26 +168,27 @@ The launcher menu — or start an exam directly with `./start.sh 1..5` / `./star
   Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e): e
 
 ============================================================
-  EXAM SUITE – Bitte Prüfung wählen:
+  EXAM SUITE – Please choose an exam:
 ============================================================
-   1) C Exam             – 4 Level, C-Pool      (38 Subjects)
-   2) Python Basic       – 6 Level, Python-Pool (14 Subjects)
-   3) Python Medium      – 4 Level, Python-Pool (7 Subjects)
-   4) Challenging Python – 3 Level, Python-Pool (9 Subjects)
-   5) In Depth Python    – 2 Level, Python-Pool (9 Subjects)
-   6) Test-Suiten aller Exame prüfen (verify)
-   7) Subject-Pools pro Level anzeigen (--list)
-   0) Beenden
+   1) C Exam             – 4 levels, C pool      (38 subjects)
+   2) Python Basic       – 6 levels, Python pool (14 subjects)
+   3) Python Medium      – 4 levels, Python pool (7 subjects)
+   4) Challenging Python – 3 levels, Python pool (9 subjects)
+   5) In Depth Python    – 2 levels, Python pool (9 subjects)
+   6) Run all exam test suites (verify)
+   7) List subject pools per level (--list)
+   0) Quit
 ------------------------------------------------------------
-  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])
-  (Aufgabensprache: en – wechseln: EXAM_LANG=en|de ./start.sh)
+  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])
+  (Assignment language: en – change: EXAM_LANG=en|de ./start.sh)
+  (Error reports: state/reports/c_exam_errors.md · python_errors.md – updated after each exam)
 ============================================================
-  Auswahl:
+  Choice:
 ```
 
 Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` Challenging Python · `5` In Depth Python · `6` verify all five · `7` list subject pools · `0`/`q` quit.
 
-## 🖊 Wo schreibe ich? / Where do I write?
+## 🖊 Where do I write?
 
 Candidate code is stored **centrally at the repo root**: `WORK/<exam>/` — one
 folder per exam; the level sub-folders (`levelN/<subject>`) appear as you
@@ -239,9 +256,10 @@ the C exam directly with an English prompt and English UI).
 ## 🎮 How an exam run works
 
 ```text
-assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──▶ next level
-                                        └──▶ FALSCH ✗ ──▶ retry (unlimited)
+assignment ──▶ your solution ──▶ ENTER ──▶ CORRECT ✓ ──▶ next level
+                                         └──▶ WRONG ✗ ──▶ retry (unlimited)
 ```
+(The German UI shows `RICHTIG`/`FALSCH` instead of `CORRECT`/`WRONG`.)
 
 1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1..5`).
    The time left is shown in the level prompt (`[L1/4 ⏱02:59:26] >>>`).
@@ -252,13 +270,13 @@ assignment ──▶ your solution ──▶ ENTER ──▶ RICHTIG ✓ ──�
    (`WORK/<exam>/levelN/<subject>/…`). The expected file name(s) are listed in the
    assignment (`candidate_file` manifest).
 4. **Press ENTER** to submit your answer. The exam grades it immediately:
-   **RICHTIG** (correct) → next level; **FALSCH** (wrong) → you may try again —
+   **CORRECT** ✓ → next level; **WRONG** ✗ → you may try again —
    **as often as you want**.
 5. **Quit** any time with `q`. The overall timer (default 3 hours) ends the exam
    automatically when it expires.
 6. Your **result** is written to `state/result_<timestamp>.txt`.
 
-## 📊 Error analysis / Fehler-Analyse
+## 📊 Error analysis
 
 After every exam, two aggregated reports are refreshed automatically (git-ignored, under `state/`):
 
@@ -278,16 +296,11 @@ often. The first wrong attempt resets the streak. Data source: append-only event
 `state/analytics/*.md`; regenerate manually with `make reports` (also runs automatically
 via `./start.sh` after each exam).
 
-Nach jeder Prüfung werden zwei aggregierte Reports automatisch aktualisiert
-(git-ignored, unter `state/`): sie verdichten alle Bewertungsversuche pro Subject
-(Versuche, ✓/✗/⏱, Erfolgsquote, Serie, häufigste Fehlergründe). Je mehr Prüfungen
-stattfinden, desto ausführlicher der Report. **Streak-Regel:** Ein Subject, das 10× in
-Folge ohne Fehler richtig beantwortet wurde, wird beim nächsten Exam ~10× seltener
-gestellt (Gewicht ×0.1); die erste Fehlwertung setzt die Serie zurück. Nach jedem
-Exam (bzw. Timeout/Abbruch) werden gleiche aufeinanderfolgende Ereignis-Zeilen
-zu einer Zeile mit Nx-Zähler verdichtet („8x compile-error" = 8× derselbe
-Grund), dadurch bleiben die Logs (Markdown-Tabellen) lesbar. Reset der Analyse:
-`state/analytics/*.md` löschen. Manuelle Regeneration: `make reports`.
+Event log lines are Markdown table rows (`time | suite | level | subject | result | reason`)
+with human-readable timestamps (`YYYY-MM-DD HH:MM:SS`) and status icons in `result`
+(✅ PASS · ❌ FAIL · ⏰ TIMEOUT · 🏁 EXAM_END). The `EXAM_END` reason names how the exam
+ended: `🛑 aborted` (q / Ctrl+C), `⏰ time limit reached`, or `score=…;done=…` (finished).
+Details: [tools/README.md](tools/README.md).
 
 ## 📏 Rules (identical for all five exams)
 
@@ -405,15 +418,34 @@ make verify                      # sanity check afterwards
 subjects scraped from the site need a few manual entries first — details in
 `tools/README.md`.
 
+## ❓ FAQ / Troubleshooting
+
+- **No colors?** Colors need a real TTY and no `NO_COLOR` environment variable —
+  piped or redirected output stays plain by design.
+- **Reset the error analysis / streaks?** Delete `state/analytics/*.md` — the
+  next exam starts fresh.
+- **Switch the assignment language?** `EXAM_LANG=en|de ./start.sh` (or answer
+  the startup question) — the choice also switches all UI texts.
+- **My solution scored 0 despite looking fine?** An infinite loop or hang in
+  graded code is killed after `EXAM_GRADE_TIMEOUT` seconds (default 120) →
+  0 points, the exam continues.
+- **Practice a single exercise?** `EXAM_FORCE_LEVELn=<subject> ./start.sh 1..5`
+  (validated against that level's pool; unknown names warn and fall back to
+  a random subject).
+- **Store the candidate code somewhere else?** Export `EXAM_WORK_ROOT=<dir>`
+  before starting.
+- **Verify the installation?** `./start.sh verify` — expected: 77 passing
+  reference test suites (38 C · 14 · 7 · 9 · 9).
+
 ## 📝 Notes
 
 - **Reference solutions** live in `refs/` (one per subject). They are legal
   learning examples — the Python harnesses intentionally do **not** enforce the
   "forbidden functions" rules of some assignments (scanning source code for bans
   would be error-prone), but the references follow them.
-- Runtime messages of the exam controllers (RICHTIG/FALSCH, GESAMT, timer line)
-  follow `EXAM_LANG` (default English); the assignments themselves are available in
-  German and English.
+- Runtime messages of the exam controllers follow `EXAM_LANG` (default English;
+  the German UI shows RICHTIG/FALSCH, GESAMT and the timer line); the
+  assignments themselves are available in German and English.
 - Each exam under `Data/` is fully self-contained (subjects, refs, tester,
   run_tests.sh, Makefile) — copy it anywhere and `./run_tests.sh` works.
 - **Style-agnostic grading** — harnesses test behaviour, not code shape:
