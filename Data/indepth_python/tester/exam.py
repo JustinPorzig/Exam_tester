@@ -453,13 +453,11 @@ def banner(num_levels):
     print("  %s" % tr("Regeln:", "Rules:"))
     print("   - %s" % tr("%d Level, pro Level genau 1 Frage (zufällig aus dem Pool)" % num_levels,
                          "%d levels, exactly 1 question per level (random from the pool)" % num_levels))
-    print("   - %s" % tr("Die nächste Frage wird erst NACH der Bewertung freigegeben",
-                         "The next question is unlocked only AFTER grading"))
     print("   - %s" % tr("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
                          "Unlimited attempts per level – advance only on CORRECT"))
     if g_limit >= 3600 and g_limit % 3600 == 0:
-        print("   - %s" % tr("Gesamttimer: %d Stunden (%d s) für alle %d Fragen" % (g_limit // 3600, g_limit, num_levels),
-                             "Overall timer: %d hours (%d s) for all %d questions" % (g_limit // 3600, g_limit, num_levels)))
+        print("   - %s" % tr("Gesamttimer: %d Stunden für alle %d Fragen" % (g_limit // 3600, num_levels),
+                             "Overall timer: %d hours for all %d questions" % (g_limit // 3600, num_levels)))
     else:
         print("   - %s" % tr("Gesamttimer: %d Sekunden für alle %d Fragen" % (g_limit, num_levels),
                              "Overall timer: %d seconds for all %d questions" % (g_limit, num_levels)))

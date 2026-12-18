@@ -893,14 +893,12 @@ static void banner(void)
     printf("  %s\n", TR("Regeln:", "Rules:"));
     printf("   - %s\n", TR("4 Level, pro Level genau 1 Frage (zufällig aus dem Pool)",
                            "4 levels, exactly 1 question per level (random from the pool)"));
-    printf("   - %s\n", TR("Die nächste Frage wird erst NACH der Bewertung freigegeben",
-                           "The next question is unlocked only AFTER grading"));
     printf("   - %s\n", TR("Unendlich viele Versuche pro Level – erst bei RICHTIG weiter",
                            "Unlimited attempts per level – advance only on CORRECT"));
     if (g_limit >= 3600 && g_limit % 3600 == 0)
-        printf(TR("   - Gesamttimer: %ld Stunden (%ld s) für alle 4 Fragen\n",
-                  "   - Overall timer: %ld hours (%ld s) for all 4 questions\n"),
-               g_limit / 3600, g_limit);
+        printf(TR("   - Gesamttimer: %ld Stunden für alle 4 Fragen\n",
+                  "   - Overall timer: %ld hours for all 4 questions\n"),
+               g_limit / 3600);
     else
         printf(TR("   - Gesamttimer: %ld Sekunden für alle 4 Fragen\n",
                   "   - Overall timer: %ld seconds for all 4 questions\n"), g_limit);
