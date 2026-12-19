@@ -533,6 +533,7 @@ def wipe_old_attempt(state_dir):
 
 def main():
     global g_root, g_limit, g_start, g_score, g_lang_en, g_color, g_clear
+    global g_grade_timeout
     global g_work_root
     global g_repo, g_suite
     g_root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(

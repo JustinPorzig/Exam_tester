@@ -594,7 +594,7 @@ static int show_grade_output(const char *path, char *reason, size_t rn)
     while (fgets(line, sizeof(line), f) != NULL)
     {
         fputs(line, stdout);
-        if (strncmp(line, "[REASON]", 9) == 0)
+        if (strncmp(line, "[REASON]", 8) == 0)
         {
             const char *p = line + 9;
             while (*p == ' ' || *p == '\t')

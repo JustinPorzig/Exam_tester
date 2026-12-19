@@ -179,7 +179,14 @@ exam_stats() {
 
 fmt_stats() {  # $1 = "best lastscore date" (exam_stats) → Menü-Anhang oder leer
     [ -n "${1:-}" ] || { printf ''; return; }
-    local best="${1%% *}" rest="${1#* }" lastscore="${rest%% *}" last="${rest##* }"
+    # Wichtig: eine local-Anweisung pro Zeile – bash expandiert alle Words
+    # eines local-Befehls VOR den Zuweisungen; ein Selbstbezug
+    # (rest="${rest...}" im selben Statement) löst unter set -u
+    # "rest ist nicht gesetzt" aus.
+    local best="${1%% *}"
+    local rest="${1#* }"
+    local lastscore="${rest%% *}"
+    local last="${rest##* }"
     printf ' · best %s/100 · last %s/100 (%s)' "$best" "$lastscore" "$last"
 }
 

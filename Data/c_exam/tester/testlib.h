@@ -286,7 +286,10 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
         else
             printf("[FAIL] %s: Kandidaten-Programm abgestuerzt/nicht ausgefuehrt (Status %d)\n",
                    name, status);
-        printf("[REASON] crash\n");
+        if (WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM)
+            printf("[REASON] timeout\n"); /* alarm(10) im Kind: Endlosschleife */
+        else
+            printf("[REASON] crash\n");
         free(out);
         tl_failures++;
         return;
