@@ -5,8 +5,11 @@
  * beendet sich mit:  return tl_summary();
  *
  * Konventionen:
- *   [OK]   <testname>      – Test bestanden
- *   [FAIL] <testname> ...  – Test fehlgeschlagen
+ *   [OK]     <testname>      – Test bestanden
+ *   [FAIL]   <testname>: ... – Test fehlgeschlagen (menschlich, einzeilig)
+ *   [REASON] <token>         – maschinenlesbarer Fehlergrund fürs
+ *                              Ereignis-Log (stabiles Vokabular, siehe
+ *                              tl_diff_kind; gleiche Tokens wie testlib.py)
  * Der Harness-Exitcode ist 0 nur wenn ALLE Tests bestanden
  * (keine Teillösungen – alles oder nichts, 25 Punkte).
  * ========================================================================= */
@@ -56,9 +59,80 @@ static void TL_UNUSED tl_init(void)
     alarm(120);
 }
 
-static const char *TL_UNUSED tl_safe(const char *s)
+/* Escaped Steuerzeichen (< 0x20, 0x7F) in eine einzeilige Darstellung um:
+ * \n, \r, \t als Escape, alles andere als \xNN. So sprengt Kandidaten-
+ * Ausgabe in Harness-Meldungen nie mehrere Zeilen und der Prüfungs-
+ * controller kann zeilenweise parsen. Kürzt nach n-1 Zeichen (die volle
+ * Länge steht weiterhin im Byte-Zähler der Meldung). */
+static void TL_UNUSED tl_esc(char *dst, size_t n, const char *src)
 {
-    return (s != NULL) ? s : "(null)";
+    size_t j = 0;
+    if (n == 0)
+        return;
+    if (src == NULL)
+        src = "(null)";
+    for (; *src != '\0'; src++)
+    {
+        unsigned char c = (unsigned char)*src;
+        const char *rep = NULL;
+        char hex[8];
+        if (c == '\n')
+            rep = "\\n";
+        else if (c == '\r')
+            rep = "\\r";
+        else if (c == '\t')
+            rep = "\\t";
+        else if (c < 0x20 || c == 0x7F)
+        {
+            snprintf(hex, sizeof(hex), "\\x%02X", c);
+            rep = hex;
+        }
+        if (rep != NULL)
+        {
+            while (*rep != '\0')
+            {
+                if (j + 1 >= n)
+                {
+                    dst[j] = '\0';
+                    return;
+                }
+                dst[j++] = *rep++;
+            }
+        }
+        else
+        {
+            if (j + 1 >= n)
+                break;
+            dst[j++] = (char)c;
+        }
+    }
+    dst[j] = '\0';
+}
+
+/* Klassifiziert den Unterschied zwischen got und expected als stabiles,
+ * maschinenlesbares Token (als "[REASON] <token>"-Zeile ausgegeben →
+ * landet im Ereignis-Log → tools/error_report.py aggregiert): crash,
+ * trailing-whitespace-only, missing-tail, extra-output, value-mismatch.
+ * Gleiches Vokabular in tester/testlib.py (Python-Harnesses). */
+static const char *TL_UNUSED tl_diff_kind(const char *got, const char *expected)
+{
+    if (got == NULL || expected == NULL)
+        return "crash";
+    size_t gl = strlen(got);
+    size_t el = strlen(expected);
+    while (gl > 0 && (got[gl - 1] == '\n' || got[gl - 1] == '\r' ||
+                      got[gl - 1] == ' ' || got[gl - 1] == '\t'))
+        gl--;
+    while (el > 0 && (expected[el - 1] == '\n' || expected[el - 1] == '\r' ||
+                      expected[el - 1] == ' ' || expected[el - 1] == '\t'))
+        el--;
+    if (gl == el && memcmp(got, expected, gl) == 0)
+        return "trailing-whitespace-only";
+    if (gl < el && memcmp(got, expected, gl) == 0)
+        return "missing-tail";
+    if (el < gl && memcmp(expected, got, el) == 0)
+        return "extra-output";
+    return "value-mismatch";
 }
 
 static void TL_UNUSED tl_ok(const char *name)
@@ -88,6 +162,7 @@ static void TL_UNUSED tl_check_int(const char *name, long long got, long long ex
             printf("[FAIL] %s: expected %lld, got %lld\n", name, expected, got);
         else
             printf("[FAIL] %s: erwartet %lld, erhalten %lld\n", name, expected, got);
+        printf("[REASON] value-mismatch\n");
         tl_failures++;
     }
 }
@@ -98,12 +173,16 @@ static void TL_UNUSED tl_check_str(const char *name, const char *got, const char
         tl_ok(name);
     else
     {
+        char esc_g[512], esc_e[512];
+        tl_esc(esc_g, sizeof(esc_g), got);
+        tl_esc(esc_e, sizeof(esc_e), expected);
         if (tl_lang_en())
             printf("[FAIL] %s: expected <<%s>>, got <<%s>>\n",
-                   name, tl_safe(expected), tl_safe(got));
+                   name, esc_e, esc_g);
         else
             printf("[FAIL] %s: erwartet <<%s>>, erhalten <<%s>>\n",
-                   name, tl_safe(expected), tl_safe(got));
+                   name, esc_e, esc_g);
+        printf("[REASON] %s\n", tl_diff_kind(got, expected));
         tl_failures++;
     }
 }
@@ -119,6 +198,7 @@ static void TL_UNUSED tl_check_mem(const char *name, const void *got,
             printf("[FAIL] %s: memory mismatch (%zu bytes)\n", name, n);
         else
             printf("[FAIL] %s: Speicher ungleich (%zu Bytes)\n", name, n);
+        printf("[REASON] memory-mismatch\n");
         tl_failures++;
     }
 }
@@ -206,6 +286,7 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
         else
             printf("[FAIL] %s: Kandidaten-Programm abgestuerzt/nicht ausgefuehrt (Status %d)\n",
                    name, status);
+        printf("[REASON] crash\n");
         free(out);
         tl_failures++;
         return;
@@ -219,12 +300,16 @@ static void TL_UNUSED tl_run_prog(const char *name, const char *prog,
             tl_ok(name);
         else
         {
+            char esc_e[512], esc_g[512];
+            tl_esc(esc_e, sizeof(esc_e), expected);
+            tl_esc(esc_g, sizeof(esc_g), out);
             if (tl_lang_en())
                 printf("[FAIL] %s: stdout expected <<%s>> (%zu bytes), got <<%s>> (%zu bytes)\n",
-                       name, tl_safe(expected), explen, tl_safe(out), len);
+                       name, esc_e, explen, esc_g, len);
             else
                 printf("[FAIL] %s: stdout erwartet <<%s>> (%zu Bytes), erhalten <<%s>> (%zu Bytes)\n",
-                       name, tl_safe(expected), explen, tl_safe(out), len);
+                       name, esc_e, explen, esc_g, len);
+            printf("[REASON] %s\n", tl_diff_kind(out, expected));
             tl_failures++;
         }
     }

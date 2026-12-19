@@ -7,6 +7,10 @@ lädt die Kandidaten-Datei dynamisch, löst die zu testende Funktion auf
 (Namensvariante mit oder ohne py_-Präfix) und prüft:
   1. die Beispiele des Auftrags (EXAMPLES-Tabelle im Harness),
   2. handgeprüfte Edge-Fälle (zusätzlicher Block im Harness).
+
+Jeder Fehlschlag gibt zusätzlich eine "[REASON] <token>"-Zeile aus: ein
+stabiles, maschinelles Fehler-Vokabular fürs Ereignis-Log (das tools/
+error_report.py aggregiert). Gleiches Vokabular wie tester/testlib.h.
 """
 import importlib.util
 import os
@@ -46,6 +50,28 @@ def resolve_func(mod, *names):
     sys.exit(1)
 
 
+def _classify(got, expected):
+    """Klassifiziert den Unterschied zwischen got und expected als stabiles,
+    maschinenlesbares Token. Wird als "[REASON] <token>"-Zeile ausgegeben →
+    landet im Ereignis-Log (tools/error_report.py aggregiert). Gleiches
+    Vokabular wie tester/testlib.h: type-mismatch, trailing-whitespace-only,
+    missing-tail, extra-output, value-mismatch (plus "exception" für
+    fail()). Tokens bleiben englisch, damit alle Suiten aggregierbar sind."""
+    try:
+        if type(got) is not type(expected):
+            return "type-mismatch"
+        if isinstance(got, str):
+            if got.rstrip() == expected.rstrip():
+                return "trailing-whitespace-only"
+            if len(got) < len(expected) and got == expected[:len(got)]:
+                return "missing-tail"
+            if len(expected) < len(got) and expected == got[:len(expected)]:
+                return "extra-output"
+    except Exception:
+        pass
+    return "value-mismatch"
+
+
 def check(desc, got, expected, sort_lists=False):
     """Vergleicht Ergebnis mit Erwartung – strikt: Wert UND Typ."""
     global _passed, _failed
@@ -65,6 +91,7 @@ def check(desc, got, expected, sort_lists=False):
         print(f"  FAIL : {desc}")
         print(f"         {'expected' if _LANG_EN else 'erwartet'}: {expected!r}")
         print(f"         {'got' if _LANG_EN else 'erhalten'}: {got!r}")
+        print(f"  [REASON] {_classify(got, expected)}")
 
 
 def fail(desc):
@@ -72,6 +99,7 @@ def fail(desc):
     global _failed
     _failed += 1
     print(f"  FAIL : {desc}")
+    print("  [REASON] exception")
 
 
 def run_examples(func, func_name, examples):

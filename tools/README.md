@@ -60,7 +60,13 @@ Log lines (Markdown table): `time | suite | level | subject | result | reason`
 (`time` = human-readable `YYYY-MM-DD HH:MM:SS`; legacy epoch numbers are
 converted automatically at the next exam. `result ∈ ✅ PASS|❌ FAIL|⏰ TIMEOUT|
 🏁 EXAM_END`; at exam end `reason` names the cause: `🛑 aborted` resp.
-`⏰ time limit reached`, otherwise `score=…;done=…`). After every exam (resp.
+`⏰ time limit reached`, otherwise `score=…;done=…`). FAIL lines carry a
+stable reason token emitted by the harnesses (a `[REASON] <token>` line:
+`trailing-whitespace-only`, `missing-tail`, `extra-output`,
+`value-mismatch`, `type-mismatch` (Python), `crash`, `exception`,
+`timeout`; C harnesses may also emit `memory-mismatch`), joined with
+` ; ` (max 3, deduped); the raw harness `[FAIL]` text is the fallback.
+After every exam (resp.
 timeout/abort), identical consecutive lines are compacted into one line with
 an Nx counter: `reason` may then carry a counter, e.g.
 `8x compile-error` (= 8× the same reason) resp. `8x` (8× correct, no reason).

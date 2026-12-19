@@ -9,8 +9,9 @@ und tester/exam.c (C-Prüfung) nach jedem Bewertungsversuch schreiben:
 
 Log-Zeilen (Markdown-Tabelle): time | suite | level | subject | result | reason
   result = ✅ PASS | ❌ FAIL | ⏰ TIMEOUT | 🏁 EXAM_END
-  reason = Fehlergrund (z. B. die Test-Namen der Harness-Zeilen
-           "[FAIL] <name>: ..." bzw. "  FAIL : <desc>"); nach jedem Exam
+  reason = Fehlergrund (stabile Tokens aus den "[REASON] <token>"-Zeilen
+           der Harnesses; Fallback: "[FAIL] <name>: ..." bzw.
+           "  FAIL : <desc>"); nach jedem Exam
            werden gleiche Zeilen zu einer Nx-Zeile verdichtet
            („8x compile-error" = 8× derselbe Grund)
 

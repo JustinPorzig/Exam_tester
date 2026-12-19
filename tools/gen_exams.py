@@ -308,10 +308,12 @@ def build(exam, jpath, rank, arg):
 def main():
     patch_testlib(os.path.join(PYB, 'tester', 'testlib.py'))
     patch_testlib(os.path.join(ROOT, 'Data', 'python_medium', 'tester', 'testlib.py'))
-    # exam.py: python_basic ist die einzige Quelle – nach python_medium
-    # spiegeln (challenging/indepth erhält build() eine Kopie).
+    # exam.py + testlib.py: python_basic ist die einzige Quelle – nach
+    # python_medium spiegeln (challenging/indepth erhält build() eine Kopie).
     shutil.copy(os.path.join(PYB, 'tester', 'exam.py'),
                 os.path.join(ROOT, 'Data', 'python_medium', 'tester', 'exam.py'))
+    shutil.copy(os.path.join(PYB, 'tester', 'testlib.py'),
+                os.path.join(ROOT, 'Data', 'python_medium', 'tester', 'testlib.py'))
     for exam, jpath, rank, arg in EXAMS:
         build(exam, jpath, rank, arg)
         n = len(json.load(open(jpath, encoding='utf-8')))

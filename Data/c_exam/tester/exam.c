@@ -560,9 +560,25 @@ static int streak_of(const char *subject)
     return run;
 }
 
+/* Fügt einen Eintrag zur kleinen Dedup-Liste hinzu (max. 3, keine doppelten
+ * Tokens – gleiche Fehlergründe sollen sich nicht selbst überschreiben). */
+static void add_unique(char list[3][96], int *n, const char *s)
+{
+    if (*n >= 3)
+        return;
+    for (int i = 0; i < *n; i++)
+        if (strcmp(list[i], s) == 0)
+            return;
+    snprintf(list[*n], 96, "%s", s);
+    (*n)++;
+}
+
 /* Zeigt die aufgezeichnete Bewertungs-Ausgabe und extrahiert Fehlergründe.
- * reason: bis zu 3 "[FAIL] <name>"-Test-Namen (' | ' getrennt), max rn-1
- * Zeichen. Rückgabe: 1 wenn eine TIMEOUT-Zeile vorkam, sonst 0. */
+ * reason: bevorzugt die "[REASON] <token>"-Zeilen aus testlib.h (stabile,
+ * aggregierbare Tokens; max. 3, deduppliziert, ' ; ' getrennt); Fallback:
+ * volle "[FAIL] <name>: ..." -Zeilen (nur wenn überhaupt keine [REASON]-
+ * Zeilen existieren – z. B. Harnesses, die ausschließlich tl_fail nutzen).
+ * Max. rn-1 Zeichen. Rückgabe: 1 wenn eine TIMEOUT-Zeile vorkam, sonst 0. */
 static int show_grade_output(const char *path, char *reason, size_t rn)
 {
     reason[0] = '\0';
@@ -571,37 +587,64 @@ static int show_grade_output(const char *path, char *reason, size_t rn)
     if (f == NULL)
         return 0;
     char line[1024];
-    static char fails[3][160];
+    static char reasons[3][96];
+    int nr = 0;
+    static char fails[3][96];
     int nf = 0;
     while (fgets(line, sizeof(line), f) != NULL)
     {
         fputs(line, stdout);
-        if (strncmp(line, "[FAIL]", 6) == 0 && nf < 3)
+        if (strncmp(line, "[REASON]", 9) == 0)
         {
-            /* Test-Name = Anteil bis zum ersten ':' */
+            const char *p = line + 9;
+            while (*p == ' ' || *p == '\t')
+                p++;
+            char tok[96];
+            snprintf(tok, sizeof(tok), "%s", p);
+            size_t tl = strlen(tok);
+            while (tl > 0 && (tok[tl - 1] == '\n' || tok[tl - 1] == '\r'))
+                tok[--tl] = '\0';
+            add_unique(reasons, &nr, tok);
+        }
+        else if (strncmp(line, "[FAIL]", 6) == 0)
+        {
+            /* Volle Zeile als Fallback-Grund (wird nur verwertet, wenn
+             * keine [REASON]-Zeilen existieren) */
             const char *p = line + 6;
             while (*p == ' ' || *p == '\t')
                 p++;
-            size_t j = 0;
-            while (*p != '\0' && *p != ':' && *p != '\n' && *p != '\r' &&
-                   j < sizeof(fails[0]) - 1)
-                fails[nf][j++] = *p++;
-            fails[nf][j] = '\0';
-            nf++;
+            char tok[96];
+            snprintf(tok, sizeof(tok), "%s", p);
+            size_t tl = strlen(tok);
+            while (tl > 0 && (tok[tl - 1] == '\n' || tok[tl - 1] == '\r'))
+                tok[--tl] = '\0';
+            add_unique(fails, &nf, tok);
         }
         else if (strncmp(line, "TIMEOUT:", 8) == 0)
             timeout_seen = 1;
     }
     fclose(f);
     fflush(stdout);
+    const char *src[3];
+    int ns = 0;
+    if (nr > 0)
+    {
+        for (int i = 0; i < nr; i++)
+            src[ns++] = reasons[i];
+    }
+    else if (nf > 0)
+    {
+        for (int i = 0; i < nf; i++)
+            src[ns++] = fails[i];
+    }
     size_t used = 0;
-    for (int i = 0; i < nf && rn > 1; i++)
+    for (int i = 0; i < ns && rn > 1; i++)
     {
         int w;
         if (i == 0)
-            w = snprintf(reason + used, rn - used, "%s", fails[i]);
+            w = snprintf(reason + used, rn - used, "%s", src[i]);
         else
-            w = snprintf(reason + used, rn - used, " | %s", fails[i]);
+            w = snprintf(reason + used, rn - used, " ; %s", src[i]);
         if (w < 0 || (size_t)w >= rn - used)
             break; /* Puffer voll – weiteren Grund anhängen sinnlos */
         used += (size_t)w;
@@ -940,6 +983,8 @@ static int grade(const char *ex_dir, const char *type, const char *ws,
                    g_grade_timeout);
         return 2;
     }
+    if (reason[0] == '\0' && rc != 0)
+        snprintf(reason, rn, "test-failed (exit %d)", rc);
     return (rc == 0) ? 1 : 0;
 }
 static void banner(void)

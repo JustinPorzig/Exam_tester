@@ -213,6 +213,7 @@ g_repo = ""    # Repo-Wurzel (aus g_root abgeleitet) – in main() gesetzt
 g_suite = ""   # Name dieser Suite (= Data-Ordnername) – in main() gesetzt
 
 _FAIL_LINE = re.compile(r"^\s+FAIL\s*:\s*(.*)$")
+_REASON_LINE = re.compile(r"^\s*\[REASON\]\s*(\S.*)$")
 
 
 def record_event(subject, level, result, reason=""):
@@ -274,18 +275,28 @@ def pick_weighted(names, streaks):
 
 
 def parse_fail_lines(out):
-    """Extrahiert die Test-Beschreibungen aus Harness-"  FAIL : <desc>"-
-    Zeilen (max. 3, mit " | " getrennt) – Fehlergrund fürs Ereignis-Log."""
+    """Extrahiert Fehlergründe aus der Harness-Ausgabe: bevorzugt die
+    stabilen "[REASON] <token>"-Zeilen (max. 3, deduppliziert, mit
+    " ; " getrennt); Fallback: die "  FAIL : <desc>"-Zeilen (altes
+    Verhalten, gleicher Join). Leerer String, falls beides fehlt –
+    grade() liefert dann den letzten Ausweich-Grund."""
+    tokens = []
     descs = []
     for line in out.splitlines():
+        m = _REASON_LINE.match(line)
+        if m:
+            tok = m.group(1).strip()
+            if tok and tok not in tokens:
+                tokens.append(tok)
+            continue
         m = _FAIL_LINE.match(line)
         if m:
             desc = m.group(1).strip()
             if desc and desc not in descs:
                 descs.append(desc)
-            if len(descs) >= 3:
-                break
-    return " | ".join(descs)
+    if tokens:
+        return " ; ".join(tokens[:3])
+    return " ; ".join(descs[:3])
 
 
 def refresh_reports():
@@ -436,7 +447,8 @@ def confirm_abort():
 def grade(ex_dir, ws, cand_path):
     """Führt den Harness gegen die Kandidaten-Datei aus.
     Rückgabe: (result, reason) – result ∈ 'PASS'/'FAIL'/'TIMEOUT';
-    reason = Fehlergrund (Test-Namen aus der Harness-Ausgabe, max. 3)."""
+    reason = Fehlergrund (stabile [REASON]-Tokens, Fallback: Test-
+    Beschreibungen der Harness-Ausgabe; max. 3)."""
     harness = os.path.join(ex_dir, "harness.py")
     cmd = [sys.executable, harness, cand_path]
     timeout_s = g_grade_timeout
@@ -448,7 +460,18 @@ def grade(ex_dir, ws, cand_path):
             print(out.rstrip())
         if r.returncode == 0:
             return ("PASS", "")
-        return ("FAIL", parse_fail_lines(out))
+        reason = parse_fail_lines(out)
+        if not reason:
+            # Kein strukturierter Grund: letzte nicht-leere Ausgabezeile
+            # als Ausweich-Grund notieren (z. B. Traceback-Ende oder
+            # "FEHLER: ..."-Zeile von resolve_func)
+            for line in reversed(out.splitlines()):
+                if line.strip():
+                    reason = line.strip()[:160]
+                    break
+        if not reason:
+            reason = f"test-failed (exit {r.returncode})"
+        return ("FAIL", reason)
     except subprocess.TimeoutExpired:
         print(tr(f">>> Bewertung-Timeout nach {timeout_s} Sekunden – 0 Punkte.",
                  f">>> Grading timeout after {timeout_s} seconds – 0 points."))
