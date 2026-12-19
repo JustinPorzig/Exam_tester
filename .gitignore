@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 Data/c_exam/tester/exam
 WORK/
+.github/

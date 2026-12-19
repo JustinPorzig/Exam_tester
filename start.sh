@@ -7,6 +7,8 @@
 #                           4=Challenging Python, 5=In Depth Python)
 #   ./start.sh verify    → Test-Suiten aller Exame fahren (make verify)
 #   ./start.sh --list    → alle Subject-Pools pro Level anzeigen
+#   ./start.sh 8|reset   → Prüfungsstand zurücksetzen (Analytics bleiben)
+#   ./start.sh --help     → Kurzübersicht: Args, Env-Vars, Config-Datei
 #
 # Error-Reports: nach jeder Prüfung aktualisiert (state/reports/*.md;
 # Ereignis-Logs: state/analytics/*.md – gleiche Zeilen werden pro Exam zu
@@ -45,7 +47,7 @@ CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/exam-tester/config"
 if [ -f "$CONF_FILE" ]; then
     while IFS='=' read -r cfg_k cfg_v; do
         case "$cfg_k" in
-            EXAM_LANG|EXAM_TIME|EXAM_CFLAGS|EXAM_CLEAR_SCREEN)
+            EXAM_LANG|EXAM_TIME|EXAM_CFLAGS|EXAM_CLEAR_SCREEN|EXAM_GRADE_TIMEOUT|EXAM_FORCE_LEVEL[0-9])
                 if [ -z "${!cfg_k:-}" ]; then
                     export "$cfg_k=$cfg_v"
                 fi
@@ -54,12 +56,67 @@ if [ -f "$CONF_FILE" ]; then
     done < "$CONF_FILE"
 fi
 
+# Schreibt/Aktualisiert KEY=VALUE in der persistenten Config-Datei (Env gewinnt
+# immer – die Datei ist nur Fallback). Genutzt für die Sprach-Merkfunktion:
+# interaktive Wahl → ~/.config/exam-tester/config → nie wieder Frage.
+save_config() {  # $1=KEY $2=VALUE
+    local dir tmp line found key="$1" val="$2"
+    dir="$(dirname "$CONF_FILE")"
+    mkdir -p "$dir" 2>/dev/null || return 1
+    tmp="$CONF_FILE.tmp.$$"
+    found=0
+    : > "$tmp"
+    if [ -f "$CONF_FILE" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                "$key="*) printf '%s=%s\n' "$key" "$val" >> "$tmp"; found=1 ;;
+                *) printf '%s\n' "$line" >> "$tmp" ;;
+            esac
+        done < "$CONF_FILE"
+    fi
+    [ "$found" -eq 1 ] || printf '%s=%s\n' "$key" "$val" >> "$tmp"
+    mv "$tmp" "$CONF_FILE"
+}
+
+# Kurzübersicht (--help): Args, Env-Vars, Config-Datei – kompakt zweisprachig.
+usage() {
+    cat <<'USAGE'
+Usage / Bedienung:
+  ./start.sh                interaktives Menü / interactive menu
+  ./start.sh 1 2 3 4 5      Prüfung direkt starten / start exam directly
+                            (1=C Exam, 2=Python Basic, 3=Python Medium,
+                             4=Challenging Python, 5=In Depth Python)
+  ./start.sh 8 | reset      Prüfungsstand zurücksetzen / reset attempt state
+                            (exam.state, result_*.txt, WORK/<exam>;
+                             Analytics-Logs + state/history bleiben erhalten)
+  ./start.sh verify          alle Test-Suiten prüfen / run all test suites
+  ./start.sh --list          Subject-Pools pro Level / subject pools per level
+  ./start.sh --help          diese Übersicht / this help
+
+Persistente Config / persistent config: ~/.config/exam-tester/config
+  (Shell-Style KEY=VALUE; Env-Variablen gewinnen immer gegen die Datei.)
+  EXAM_LANG=en|de            Aufgabensprache / assignment language
+                            (interaktive Wahl wird gemerkt / remembered)
+  EXAM_TIME=<sec>            Gesamttimer / overall timer (Default 10800 = 3 h)
+  EXAM_CFLAGS="<flags>"      zusätzliche Compiler-Flags / extra compiler flags
+  EXAM_GRADE_TIMEOUT=<sec>   Timeout je Bewertungslauf / per grading run (120)
+  EXAM_CLEAR_SCREEN=0|1      Screen-Clear zwischen Leveln / between levels
+  EXAM_FORCE_LEVELn=<subj>   Subject pro Level erzwingen / force per level
+  EXAM_WORK_ROOT=<dir>       Ablage für Kandidaten-Code / candidate code dir
+USAGE
+}
+
+case "${1:-}" in
+    --help|-h|help) usage; exit 0 ;;
+esac
+
 # ---- Aufgabensprache (DE/EN) -------------------------------------------------
 # Interaktive Auswahl beim Start. Streng: nur "d"/"D" → Deutsch bzw. "e"/"E" →
 # Englisch; alles andere ist ein Fehler → Fehlermeldung + erneute Frage. Enter/
 # EOF (kein Terminal) = Standard EN. Ist EXAM_LANG bereits in der Umgebung
 # gesetzt, wird die Frage übersprungen (z. B. für Skripte: EXAM_LANG=en ./start.sh).
-if [ -z "${EXAM_LANG:-}" ] && [ "${1:-}" != "verify" ]; then
+_lang_saved=0
+if [ -z "${EXAM_LANG:-}" ] && [ "${1:-}" != "verify" ] && [ "${1:-}" != "--list" ] && [ "${1:-}" != "-l" ] && [ "${1:-}" != "list" ]; then
     if [ -t 0 ]; then
         while true; do
             printf '  Aufgabensprache / Assignment language – [D]eutsch / [E]nglish (Standard: E; nur d/e): '
@@ -69,8 +126,8 @@ if [ -z "${EXAM_LANG:-}" ] && [ "${1:-}" != "verify" ]; then
             fi
             _lc=$(printf '%s' "${lang_choice:-}" | tr '[:upper:]' '[:lower:]')
             case "$_lc" in
-                d) EXAM_LANG=de; break ;;
-                e) EXAM_LANG=en; break ;;
+                d) EXAM_LANG=de; _lang_saved=1; break ;;
+                e) EXAM_LANG=en; _lang_saved=1; break ;;
                 *) echo "    Fehler/Error: bitte nur 'd' (Deutsch) oder 'e' (English) – erneut/retry." ;;
             esac
         done
@@ -91,8 +148,93 @@ case "$_ll" in
 esac
 export EXAM_LANG
 
+# Interaktive Sprach-Wahl merken (persistente Config; Env bleibt stärker).
+if [ "${_lang_saved:-0}" = "1" ]; then
+    save_config EXAM_LANG "$EXAM_LANG"
+fi
+
+# Menü-Stats aus den Event-Logs: bester + letzter Score und Datum je Exam.
+# $1 = Event-Datei, $2 = Suite → echo "best lastscore date" (leer = keine Daten).
+# Zeilenformat: | time | suite | level | subject | result | reason |  (-F'|')
+exam_stats() {
+    local f="$1" suite="$2"
+    [ -f "$f" ] || return 0
+    awk -F'|' -v s="$suite" '
+        function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+        BEGIN { found = 0; best = 0; last = ""; lastscore = 0 }
+        {
+            t = trim($2); su = trim($3); res = trim($6); rea = $7
+            if (su != s) next
+            if (t > last) last = t
+            if (index(res, "EXAM_END") > 0 && match(rea, /score=[0-9]+/)) {
+                v = substr(rea, RSTART + 6, RLENGTH - 6) + 0
+                if (found == 0 || v > best) best = v
+                found = 1
+                lastscore = v
+            }
+        }
+        END { if (found) printf "%d %d %s", best, lastscore, substr(last, 1, 10) }
+    ' "$f"
+}
+
+fmt_stats() {  # $1 = "best lastscore date" (exam_stats) → Menü-Anhang oder leer
+    [ -n "${1:-}" ] || { printf ''; return; }
+    local best="${1%% *}" rest="${1#* }" lastscore="${rest%% *}" last="${rest##* }"
+    printf ' · best %s/100 · last %s/100 (%s)' "$best" "$lastscore" "$last"
+}
+
+# Streak-Serie je Subject aus einem Event-Log (für --list: 🔥-Marker ab 2).
+# $1 = Event-Datei, $2 = Suite → Zeilen "name anzahl" (nur anzahl >= 2).
+subject_streaks() {
+    local f="$1" suite="$2"
+    [ -f "$f" ] || return 0
+    awk -F'|' -v w="$suite" '
+        function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+        {
+            su = trim($3); sub_name = trim($5); res = trim($6); rea = trim($7)
+            if (su != w) next
+            sub(/^[^ -~]+ */, "", res)   # Status-Icon entfernen ("✅ PASS" → "PASS")
+            cnt = 1
+            if (match(rea, /^[0-9]+x/)) cnt = substr(rea, 1, RLENGTH - 1) + 0
+            if (res == "PASS") run[sub_name] += cnt
+            else if (res == "FAIL" || res == "TIMEOUT") run[sub_name] = 0
+        }
+        END { for (k in run) if (run[k] >= 2) printf "%s %d\n", k, run[k] }
+    ' "$f"
+}
+
+declare -A STREAKS
+load_streaks_into() {  # $1=Event-Datei $2=Suite → füllt STREAKS[Name]
+    local f="$1" suite="$2" line name cnt
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        name="${line%% *}"
+        cnt="${line##* }"
+        case "$cnt" in ''|*[!0-9]*) cnt=0 ;; esac
+        STREAKS["$name"]="$cnt"
+    done < <(subject_streaks "$f" "$suite")
+}
+
+# Prüfungsstand zurücksetzen (Menü 8 / Arg 8|reset): exam.state +
+# result_*.txt + WORK/<exam> aller fünf Exame löschen; Analytics-Logs und
+# state/history/ bleiben erhalten (persistente Historie).
+reset_state() {
+    local d name n=0
+    for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR" "$CHP_DIR" "$INP_DIR"; do
+        name="$(basename "$d")"
+        rm -f "$d/state/exam.state" "$d"/state/result_*.txt 2>/dev/null
+        rm -rf "$HERE/WORK/$name" 2>/dev/null
+        n=$((n + 1))
+    done
+    if [ "${EXAM_LANG}" = "en" ]; then
+        echo "  🧹 Attempt state reset for $n exams (analytics + history kept)."
+    else
+        echo "  🧹 Prüfungsstand für $n Exame zurückgesetzt (Analytics + Historie bleiben erhalten)."
+    fi
+}
+
 menu() {
-    local l_title l_1 l_2 l_3 l_4 l_5 l_6 l_7 l_0 l_timer l_lang l_rep l_choice
+    local l_title l_1 l_2 l_3 l_4 l_5 l_6 l_7 l_8 l_0 l_timer l_lang l_rep l_choice st_c st_pb st_pm st_ch st_ip
     if [ "${EXAM_LANG}" = "en" ]; then
         l_title="  EXAM SUITE – Please choose an exam:"
         l_1="   1) C Exam             – 4 levels, C pool      (38 subjects)"
@@ -102,9 +244,10 @@ menu() {
         l_5="   5) In Depth Python    – 2 levels, Python pool (9 subjects)"
         l_6="   6) Run all exam test suites (verify)"
         l_7="   7) List subject pools per level (--list)"
+        l_8="   8) Reset attempt state (keeps analytics)"
         l_0="   0) Quit"
-        l_timer="  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])"
-        l_lang="  (Assignment language: ${EXAM_LANG} – change: EXAM_LANG=en|de ./start.sh)"
+        l_timer="  (Time left + progress in the level prompt, e.g. [L1/4 ⏱02:59:26 ●●○○ 25/100])"
+        l_lang="  (Assignment language: ${EXAM_LANG} – remembered; change: EXAM_LANG=en|de ./start.sh)"
         l_rep="  (Error reports: state/reports/c_exam_errors.md · python_errors.md – updated after each exam)"
         l_choice="  Choice: "
     else
@@ -116,12 +259,24 @@ menu() {
         l_5="   5) In Depth Python    – 2 Level, Python-Pool (9 Subjects)"
         l_6="   6) Test-Suiten aller Exame prüfen (verify)"
         l_7="   7) Subject-Pools pro Level anzeigen (--list)"
+        l_8="   8) Prüfungsstand zurücksetzen (behält Analytics)"
         l_0="   0) Beenden"
-        l_timer="  (Verbleibende Zeit wird im Level-Prompt angezeigt, z. B. [L1/4 02:59:26])"
-        l_lang="  (Aufgabensprache: ${EXAM_LANG} – wechseln: EXAM_LANG=en|de ./start.sh)"
+        l_timer="  (Restzeit + Fortschritt im Level-Prompt, z. B. [L1/4 ⏱02:59:26 ●●○○ 25/100])"
+        l_lang="  (Aufgabensprache: ${EXAM_LANG} – gemerkt; wechseln: EXAM_LANG=en|de ./start.sh)"
         l_rep="  (Error-Reports: state/reports/c_exam_errors.md · python_errors.md – werden nach jeder Prüfung aktualisiert)"
         l_choice="  Auswahl: "
     fi
+    # Persistente Stats aus den Event-Logs (bester + letzter Score, Datum).
+    st_c="$(exam_stats "$HERE/state/analytics/c_events.md" c_exam)"
+    st_pb="$(exam_stats "$HERE/state/analytics/python_events.md" python_basic)"
+    st_pm="$(exam_stats "$HERE/state/analytics/python_events.md" python_medium)"
+    st_ch="$(exam_stats "$HERE/state/analytics/python_events.md" challenging_python)"
+    st_ip="$(exam_stats "$HERE/state/analytics/python_events.md" indepth_python)"
+    l_1="${l_1}$(fmt_stats "$st_c")"
+    l_2="${l_2}$(fmt_stats "$st_pb")"
+    l_3="${l_3}$(fmt_stats "$st_pm")"
+    l_4="${l_4}$(fmt_stats "$st_ch")"
+    l_5="${l_5}$(fmt_stats "$st_ip")"
     echo ""
     echo "============================================================"
     echo "${l_title}"
@@ -133,6 +288,7 @@ menu() {
     echo "${l_5}"
     echo "${l_6}"
     echo "${l_7}"
+    echo "${l_8}"
     echo "${l_0}"
     echo "------------------------------------------------------------"
     echo "${l_timer}"
@@ -177,6 +333,8 @@ start_exam() {  # $1 = Prüfungs-Verzeichnis (Data/<exam>)
 refresh_reports() {
     command -v python3 >/dev/null 2>&1 || return 0
     python3 "$HERE/tools/error_report.py" --quiet >/dev/null 2>&1 || return 0
+    # Kurzzusammenfassung (Anzahl Exame/Versuche/Top-Fehler) direkt ausgeben.
+    python3 "$HERE/tools/error_report.py" --summary 2>/dev/null || true
     if [ "${EXAM_LANG:-en}" = "en" ]; then
         echo "  📊 Error reports updated: state/reports/c_exam_errors.md · state/reports/python_errors.md"
     else
@@ -193,34 +351,61 @@ verify_all() {
 }
 
 list_subjects() {
-    local d lv s n
+    local d lv s suite ev names n total fk entry
+    declare -A STREAKS
     if [ "${EXAM_LANG}" = "en" ]; then
-        echo "Subject pools (level → subjects):"
+        echo "Subject pools (exam — total → per level; 🔥xN = streak N):"
     else
-        echo "Subject-Pools (Level → Subjects):"
+        echo "Subject-Pools (Prüfung — gesamt → pro Level; 🔥xN = Serie N):"
     fi
     for d in "$C_DIR" "$PYB_DIR" "$PYM_DIR" "$CHP_DIR" "$INP_DIR"; do
+        suite="$(basename "$d")"
+        case "$suite" in
+            c_exam) ev="$HERE/state/analytics/c_events.md" ;;
+            *)      ev="$HERE/state/analytics/python_events.md" ;;
+        esac
+        unset STREAKS
+        declare -A STREAKS
+        load_streaks_into "$ev" "$suite"
+        total=0
+        for lv in "$d"/subjects/level*/; do
+            [ -d "$lv" ] || continue
+            for s in "$lv"/*/; do
+                [ -d "$s" ] || continue
+                total=$((total + 1))
+            done
+        done
         echo ""
-        echo "=== $(basename "$d")"
+        if [ "${EXAM_LANG}" = "en" ]; then
+            echo "=== $suite — $total subjects"
+        else
+            echo "=== $suite — $total Subjects"
+        fi
         for lv in "$d"/subjects/level*/; do
             [ -d "$lv" ] || continue
             lv="${lv%/}"
-            printf '  %s: ' "$(basename "$lv")"
+            names=""
             n=0
             for s in "$lv"/*/; do
                 [ -d "$s" ] || continue
                 s="${s%/}"
+                entry="$(basename "$s")"
+                fk="${STREAKS[$entry]:-0}"
+                case "$fk" in ''|*[!0-9]*) fk=0 ;; esac
+                if [ "$fk" -ge 2 ]; then
+                    entry="$entry 🔥x$fk"
+                fi
                 if [ "$n" -eq 0 ]; then
-                    printf '%s' "$(basename "$s")"
+                    names="$entry"
                 else
-                    printf ', %s' "$(basename "$s")"
+                    names="$names, $entry"
                 fi
                 n=$((n + 1))
             done
             if [ "$n" -eq 0 ]; then
-                printf '(leer/empty)'
+                names="(leer/empty)"
             fi
-            echo ""
+            printf '  %-8s (%2d): %s\n' "$(basename "$lv")" "$n" "$names"
         done
     done
 }
@@ -251,13 +436,14 @@ case "$arg" in
     4) start_exam "$CHP_DIR"; rc=$?; refresh_reports; exit $rc ;;
     5) start_exam "$INP_DIR"; rc=$?; refresh_reports; exit $rc ;;
     verify) verify_all; exit 0 ;;
+    8|reset) reset_state; exit 0 ;;
     --list|-l|list) list_subjects; exit 0 ;;
     "") ;;
     *)
         if [ "${EXAM_LANG}" = "en" ]; then
-            echo "Unknown option: $arg (expected: 1-5, verify, --list)" >&2
+            echo "Unknown option: $arg (expected: 1-5, 8, reset, verify, --list, --help)" >&2
         else
-            echo "Unbekannte Option: $arg (erwartet: 1-5, verify, --list)" >&2
+            echo "Unbekannte Option: $arg (erwartet: 1-5, 8, reset, verify, --list, --help)" >&2
         fi
         exit 2
         ;;
@@ -282,6 +468,7 @@ while true; do
         5) trap _int_noop INT; start_exam "$INP_DIR"; refresh_reports; trap _int_handler INT ;;
         6) verify_all ;;
         7) list_subjects ;;
+        8) reset_state ;;
         0|q|Q) break ;;
         *)
             if [ "${EXAM_LANG}" = "en" ]; then

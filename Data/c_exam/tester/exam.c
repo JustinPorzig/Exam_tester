@@ -736,18 +736,43 @@ static void wipe_old_attempt(const char *state_dir)
             if (n >= plen + slen && strncmp(ent->d_name, pre, plen) == 0 &&
                 strcmp(ent->d_name + n - slen, suf) == 0)
             {
-                char full[4096];
+                char full[4096], hist[4096], dest[4096];
                 snprintf(full, sizeof(full), "%s/%s", state_dir, ent->d_name);
-                unlink(full);
+                /* Archivieren statt löschen (#11): state/history/ ist die
+                 * permanente Ergebnis-Historie (überlebt auch reset_state). */
+                snprintf(hist, sizeof(hist), "%s/history", state_dir);
+                mkdir_p(hist);
+                snprintf(dest, sizeof(dest), "%s/%s", hist, ent->d_name);
+                if (rename(full, dest) != 0)
+                {
+                    /* rename über Dateisysteme hinweg: kopieren + löschen */
+                    FILE *src = fopen(full, "rb");
+                    FILE *dst = fopen(dest, "wb");
+                    if (src != NULL && dst != NULL)
+                    {
+                        static char bufs[8192];
+                        size_t nb;
+                        while ((nb = fread(bufs, 1, sizeof(bufs), src)) > 0)
+                        {
+                            size_t wn = fwrite(bufs, 1, nb, dst);
+                            (void)wn;
+                        }
+                    }
+                    if (src != NULL)
+                        fclose(src);
+                    if (dst != NULL)
+                        fclose(dst);
+                    remove(full);
+                }
                 nres++;
             }
         }
         closedir(d);
     }
     printf(TR("Alter Prüfungsstand gelöscht (neuer Durchgang): %s, "
-              "state/exam.state, %d Result-Datei(en).\n",
+              "state/exam.state, %d Result-Datei(en) → state/history/.\n",
               "Old exam state wiped (new attempt): %s, "
-              "state/exam.state, %d result file(s).\n"),
+              "state/exam.state, %d result file(s) → state/history/.\n"),
            (g_work_root != NULL && g_work_root[0] != '\0') ? g_work_root : "-",
            nres);
 }
@@ -764,6 +789,40 @@ static const char *vcol(int ok)
 static const char *vreset(void)
 {
     return g_color ? "\033[0m" : "";
+}
+
+/* Timer-Färbung nach Restzeit-Anteil: grün >= 50 %, gelb >= 20 %,
+ * rot+fett < 20 %; wirkt nur bei g_color. Statischer Puffer (einthrading). */
+static const char *time_col(const char *s, long rem)
+{
+    if (g_color == 0)
+        return s;
+    double frac = (g_limit > 0) ? (double)rem / (double)g_limit : 1.0;
+    const char *col = (frac >= 0.5) ? "\033[32m"
+                    : ((frac >= 0.2) ? "\033[33m" : "\033[1;31m");
+    static char buf[160];
+    snprintf(buf, sizeof(buf), "%s%s\033[0m", col, s);
+    return buf;
+}
+
+/* Fortschritts-Punkte für den Level-Prompt ("●●○○"): als String-Puffer
+ * gebaut – Multi-Byte-UTF8-Zellen dürfen nicht in char-Arrays schreiben. */
+static void progress_dots(char *buf, size_t n, int done, int total)
+{
+    size_t k = 0;
+    if (n == 0)
+        return;
+    buf[0] = '\0';
+    for (int j = 0; j < total; j++)
+    {
+        const char *ch = (j < done) ? "●" : "○";
+        if (k + 8 >= n)
+            break;
+        int w = snprintf(buf + k, n - k, "%s", ch);
+        if (w < 0)
+            break;
+        k += (size_t)w;
+    }
 }
 
 /* Leert den Screen (wirkt nur wenn g_clear; ab Level 2 aufgerufen). */
@@ -1011,6 +1070,8 @@ int main(int argc, char **argv)
         snprintf(level_results[i], 256, "-");
     int abort_exam = 0;   /* Nutzer hat abgebrochen (q / EOF / Ctrl+C) */
     int timeout_hit = 0;  /* Gesamtes Zeitlimit erreicht */
+    int warned_25 = 0;    /* 25-%-Restzeit-Warnung bereits ausgegeben */
+    int warned_10 = 0;    /* 10-%-Restzeit-Warnung bereits ausgegeben */
     for (int level = 1; level <= NUM_LEVELS; level++)
     {
         if (g_time_up || time_left() <= 0)
@@ -1101,9 +1162,12 @@ int main(int argc, char **argv)
         snprintf(cand_file, sizeof(cand_file), "%s/candidate_file", ex_dir);
 
         printf("\n============================================================\n");
-        printf(TR("  LEVEL %d/4 – Aufgabe: %s\n",
-                  "  LEVEL %d/4 – Question: %s\n"),
-               level, chosen);
+        {
+            int streak = streak_of(chosen);
+            printf(TR("  LEVEL %d/4 – Aufgabe: %s%s\n",
+                      "  LEVEL %d/4 – Question: %s%s\n"),
+                   level, chosen, (streak >= 2) ? " 🔥" : "");
+        }
         printf("============================================================\n\n");
         print_assignment(lang, ex_dir);
 
@@ -1163,8 +1227,32 @@ int main(int argc, char **argv)
                 timeout_hit = 1;
                 break;
             }
+            /* Timer-Warnung bei 25 % / 10 % Restzeit (je einmal, mit Bell) */
+            {
+                long rem = time_left();
+                if (warned_25 == 0 && rem > 0 && rem * 4 <= g_limit)
+                {
+                    warned_25 = 1;
+                    printf("\a%s\n", TR("⚠️  Nur noch ~25 % Zeit – pace dich!",
+                                         "⚠️  Only ~25% of the time left – pick up the pace!"));
+                    fflush(stdout);
+                }
+                if (warned_10 == 0 && rem > 0 && rem * 10 <= g_limit)
+                {
+                    warned_10 = 1;
+                    printf("\a%s\n", TR("⚠️  Nur noch ~10 % Zeit – Finale!",
+                                         "⚠️  Only ~10% of the time left – final sprint!"));
+                    fflush(stdout);
+                }
+            }
             fmt_left(left, sizeof(left));
-            printf("[L%d/%d ⏱%s] >>> ", level, NUM_LEVELS, left);
+            {
+                char dots[NUM_LEVELS * 4 + 1];
+                progress_dots(dots, sizeof(dots), level - 1, NUM_LEVELS);
+                printf("[L%d/%d ⏱%s %s %d/%d] >>> ", level, NUM_LEVELS,
+                       time_col(left, time_left()), dots,
+                       g_score, POINTS_PER_QUESTION * NUM_LEVELS);
+            }
             fflush(stdout);
             if (fgets(input, sizeof(input), stdin) == NULL)
             {
@@ -1268,8 +1356,30 @@ int main(int argc, char **argv)
         printf("   Level %d: %s\n", i + 1, level_results[i]);
     printf(TR("  GESAMT: %d/%d Punkte\n", "  TOTAL: %d/%d points\n"),
            g_score, POINTS_PER_QUESTION * NUM_LEVELS);
+    {
+        long elapsed = (long)(time(NULL) - g_start_wall);
+        if (elapsed < 0)
+            elapsed = 0;
+        printf(TR("  Dauer: %02ld:%02ld:%02ld\n", "  Duration: %02ld:%02ld:%02ld\n"),
+               elapsed / 3600, (elapsed % 3600) / 60, elapsed % 60);
+    }
     printf(TR("  Ergebnis gespeichert in: %s\n", "  Result saved to: %s\n"),
            result_path);
+    {
+        /* Repo-Wurzel ermitteln: <repo>/Data/c_exam → <repo> */
+        char repo[4096];
+        snprintf(repo, sizeof(repo), "%s", g_root);
+        char *c1 = strrchr(repo, '/');
+        if (c1 != NULL)
+            *c1 = '\0';
+        char *c2 = strrchr(repo, '/');
+        if (c2 != NULL)
+            *c2 = '\0';
+        printf("  📊 Reports: %s/state/reports/c_exam_errors.md · %s/state/analytics/c_events.md\n",
+               repo, repo);
+    }
+    if (abort_exam || timeout_hit)
+        printf("\a");
     printf("============================================================\n");
     write_state(TR("BEENDET", "FINISHED"));
     {

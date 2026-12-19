@@ -330,9 +330,54 @@ def build_report(title, show_suite, events):
     return "\n".join(out)
 
 
+def _summary_main():
+    """--summary: kompakte Statistik je Suite auf stdout (reine Ausgabe,
+    schreibt keine Dateien).
+
+    Eine Zeile pro Suite: absolvierte Exame, Bewertungsversuche, ✓/✗/⏰,
+    Ø-Punktzahl; darunter die Top-3-Fehlergründe (aus den verdichteten
+    Nx-Zählern rekonstruiert).
+    """
+    an = os.path.join(ROOT, "state", "analytics")
+    lines = []
+    for _key, ev_file, _title, _rep_file, _show in TYPES:
+        events = read_events(os.path.join(an, ev_file))
+        by_suite = {}
+        for e in events:
+            by_suite.setdefault(e[1], []).append(e)
+        for suite in sorted(by_suite):
+            evs = by_suite[suite]
+            ends = sum(1 for e in evs if e[4] == "EXAM_END")
+            att = sum(1 for e in evs if e[4] in ("PASS", "FAIL", "TIMEOUT"))
+            n_pass = sum(1 for e in evs if e[4] == "PASS")
+            n_fail = sum(1 for e in evs if e[4] == "FAIL")
+            n_to = sum(1 for e in evs if e[4] == "TIMEOUT")
+            avg = _score_avg(evs)
+            reasons = Counter()
+            for e in evs:
+                if e[4] in ("FAIL", "TIMEOUT"):
+                    _cnt, base = _split_count(e[5])
+                    if base:
+                        reasons[base] += _cnt
+            lines.append("📊 %s: %d exams · %d attempts · ✓ %d · ✗ %d · ⏰ %d%s"
+                         % (suite, ends, att, n_pass, n_fail, n_to,
+                            (" · avg %.0f %%" % avg) if avg is not None else ""))
+            if reasons:
+                top = " · ".join("%dx %s" % (c, r[:60])
+                                 for r, c in reasons.most_common(3))
+                lines.append("   Top errors: %s" % top)
+    if not lines:
+        lines.append("📊 No exam data yet / Noch keine Prüfungsdaten")
+    print("\n".join(lines))
+    return 0
+
+
 def main(argv=None):
-    """Erzeugt beide Reports; Rückgabe 0 bei Erfolg. --quiet: ohne Ausgabe."""
+    """Erzeugt beide Reports; Rückgabe 0 bei Erfolg. --quiet: ohne Ausgabe;
+    --summary: kompakte Statistik je Suite auf stdout (schreibt keine Dateien)."""
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--summary" in argv:
+        return _summary_main()
     quiet = ("-q" in argv) or ("--quiet" in argv)
     an = os.path.join(ROOT, "state", "analytics")
     rep = os.path.join(ROOT, "state", "reports")

@@ -316,6 +316,16 @@ def red(s):
     return f"\033[31m{s}\033[0m" if g_color else s
 
 
+def time_col(s, rem):
+    """Timer-Färbung nach Restzeit-Anteil: grün >= 50 %, gelb >= 20 %,
+    rot+fett < 20 % (wirkt nur bei g_color)."""
+    if not g_color:
+        return s
+    frac = (rem / g_limit) if g_limit > 0 else 1.0
+    col = "\033[32m" if frac >= 0.5 else ("\033[33m" if frac >= 0.2 else "\033[1;31m")
+    return f"{col}{s}\033[0m"
+
+
 def clear_screen():
     """Screen leeren (wirkt nur wenn g_clear)."""
     if g_clear:
@@ -479,14 +489,23 @@ def wipe_old_attempt(state_dir):
     st = os.path.join(state_dir, "exam.state")
     if os.path.isfile(st):
         os.remove(st)
+    # Result-Dateien archivieren statt löschen (#11): state/history/ bleibt
+    # die permanente Ergebnis-Historie (überlebt auch reset_state).
+    hist = os.path.join(state_dir, "history")
     n = 0
-    for f in glob.glob(os.path.join(state_dir, "result_*.txt")):
-        os.remove(f)
-        n += 1
+    old_results = sorted(glob.glob(os.path.join(state_dir, "result_*.txt")))
+    if old_results:
+        os.makedirs(hist, exist_ok=True)
+        for f in old_results:
+            try:
+                shutil.move(f, os.path.join(hist, os.path.basename(f)))
+                n += 1
+            except OSError:
+                pass
     print(tr("Alter Prüfungsstand gelöscht (neuer Durchgang): %s, "
-             "state/exam.state, %d Result-Datei(en)." % (g_work_root or "-", n),
+             "state/exam.state, %d Result-Datei(en) → state/history/." % (g_work_root or "-", n),
              "Old exam state wiped (new attempt): %s, "
-             "state/exam.state, %d result file(s)." % (g_work_root or "-", n)))
+             "state/exam.state, %d result file(s) → state/history/." % (g_work_root or "-", n)))
 
 
 def main():
@@ -556,6 +575,8 @@ def main():
     levels_done = 0
     abort_exam = False   # Nutzer hat abgebrochen (q / EOF / Ctrl+C)
     timeout_hit = False  # Gesamtes Zeitlimit erreicht
+    warned_25 = False    # 25-%-Restzeit-Warnung bereits ausgegeben
+    warned_10 = False    # 10-%-Restzeit-Warnung bereits ausgegeben
     for i, level_name in enumerate(levels):
         if g_time_up or time_left() <= 0:
             print(tr("\n⏰ Zeit abgelaufen – verbleibende Fragen: 0 Punkte.",
@@ -585,9 +606,11 @@ def main():
             chosen = pick_weighted(names, streaks)
 
         ex_dir = os.path.join(level_dir, chosen)
+        ser = streaks.get(chosen, 0)
+        badge = f" 🔥x{ser}" if ser >= 2 else ""
         print("\n============================================================")
-        print("  " + tr(f"LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}",
-                        f"LEVEL {i + 1}/{num_levels} – Question: {chosen}"))
+        print("  " + tr(f"LEVEL {i + 1}/{num_levels} – Aufgabe: {chosen}{badge}",
+                        f"LEVEL {i + 1}/{num_levels} – Question: {chosen}{badge}"))
         print("============================================================\n")
         print_assignment(lang, ex_dir)
 
@@ -632,7 +655,17 @@ def main():
                         "\n⏰ Time's up – remaining questions: 0 points."))
                 timeout_hit = True
                 break
-            print(f"[L{i + 1}/{num_levels} ⏱{fmt_left()}] >>> ", end="", flush=True)
+            # Timer-Warnung bei 25 % / 10 % Restzeit (je einmal, mit Bell)
+            rem = max(0, time_left())
+            if not warned_25 and rem > 0 and rem * 4 <= g_limit:
+                warned_25 = True
+                print(f"\a{tr('⚠️  Nur noch ~25 % Zeit – pace dich!', '⚠️  Only ~25% of the time left – pick up the pace!')}")
+            if not warned_10 and rem > 0 and rem * 10 <= g_limit:
+                warned_10 = True
+                print(f"\a{tr('⚠️  Nur noch ~10 % Zeit – Finale!', '⚠️  Only ~10% of the time left – final sprint!')}")
+            dots = "●" * i + "○" * (num_levels - i)
+            print(f"[L{i + 1}/{num_levels} ⏱{time_col(fmt_left(), rem)} {dots} {g_score}/{TOTAL_POINTS}] >>> ",
+                  end="", flush=True)
             try:
                 line = sys.stdin.readline()
             except KeyboardInterrupt:
@@ -703,8 +736,14 @@ def main():
         print(f"   Level {i + 1}: {lr}")
     print(tr(f"  GESAMT: {g_score}/{TOTAL_POINTS} Punkte",
              f"  TOTAL: {g_score}/{TOTAL_POINTS} points"))
+    elapsed = max(0, int(time.time()) - g_start)
+    print(tr(f"  Dauer: {elapsed // 3600:02d}:{(elapsed % 3600) // 60:02d}:{elapsed % 60:02d}",
+             f"  Duration: {elapsed // 3600:02d}:{(elapsed % 3600) // 60:02d}:{elapsed % 60:02d}"))
+    print(f"  📊 Reports: {g_repo}/state/reports/python_errors.md · {g_repo}/state/analytics/python_events.md")
     print(tr(f"  Ergebnis gespeichert in: {result_path}",
              f"  Result saved to: {result_path}"))
+    if abort_exam or timeout_hit:
+        print("\a", end="")
     print("============================================================")
     write_state(levels_done, tr("BEENDET", "FINISHED"))
     # Grund des Exam-Endes: Abbruch / Zeitlimit / regulär

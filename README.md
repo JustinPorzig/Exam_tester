@@ -130,7 +130,7 @@ They are **not** part of any grading. Grading is style-agnostic — see **Notes*
 - 🎲 **Random question per level** — levels unlock sequentially
 - 🔁 **Unlimited attempts** per level — the exam only advances on a correct answer
 - 🎯 **Always exactly 100 points**, no matter how many levels an exam has
-- ⏱️ **3-hour global timer** — time left in the level prompt (`[L1/4 ⏱02:59:26]`)
+- ⏱️ **3-hour global timer** — time left in the level prompt (`[L1/4 ⏱02:59:26 ●○○○ 0/100]`, timer colored green → yellow → red as time runs out)
 - 🌍 **DE / EN assignments + UI texts** for every subject — interactive choice at startup (`EXAM_LANG` override)
 - 🧮 **All-or-nothing grading** per question — every finished run saves a result file
 - 🧹 **Fresh state on every run** — the previous attempt is wiped automatically
@@ -161,6 +161,9 @@ cd Exam_tester
 ```
 
 > Prefer a ZIP? *Code → Download ZIP* works just as well — unpack and run `./start.sh`.
+>
+> **Bash completion** for `start.sh` is bundled: `source tools/completion/exam-tester.bash`
+> then press TAB after `./start.sh `.
 
 The launcher menu — or start an exam directly with `./start.sh 1..5` / `./start.sh verify`:
 
@@ -177,16 +180,17 @@ The launcher menu — or start an exam directly with `./start.sh 1..5` / `./star
    5) In Depth Python    – 2 levels, Python pool (9 subjects)
    6) Run all exam test suites (verify)
    7) List subject pools per level (--list)
+   8) Reset attempt state (state/, WORK/; analytics kept)
    0) Quit
 ------------------------------------------------------------
-  (Time left is shown in the level prompt, e.g. [L1/4 02:59:26])
+  (Time left is shown in the level prompt, e.g. [L1/4 ⏱02:59:26 ●○○○ 0/100])
   (Assignment language: en – change: EXAM_LANG=en|de ./start.sh)
   (Error reports: state/reports/c_exam_errors.md · python_errors.md – updated after each exam)
 ============================================================
   Choice:
 ```
 
-Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` Challenging Python · `5` In Depth Python · `6` verify all five · `7` list subject pools · `0`/`q` quit.
+Menu options: `1` C Exam · `2` Python Basic · `3` Python Medium · `4` Challenging Python · `5` In Depth Python · `6` verify all five · `7` list subject pools · `8` reset exam state · `0`/`q` quit.
 
 ## 🖊 Where do I write?
 
@@ -205,7 +209,7 @@ cd WORK/c_exam         # ← fixed folder; level sub-folders per level
   workspace folder that the exam prints per level (`📁 Your folder`).
   The exam terminal only grades: write your code, press ENTER.
   Note: the 3 h timer keeps running while you edit (by design).
-- **Prompt with status:** `[L1/4 ⏱02:59:41] >>>` shows level and time left.
+- **Prompt with status:** `[L1/4 ⏱02:59:41 ●○○○ 0/100] >>>` shows level, time left (green/yellow/red), progress dots and the score so far.
 - **Colors:** CORRECT green / WRONG red — only on a real TTY and without
   `NO_COLOR`; piped output stays plain.
 - **Screen per level:** from level 2 on, the screen is cleared before each new
@@ -261,7 +265,7 @@ assignment ──▶ your solution ──▶ ENTER ──▶ CORRECT ✓ ──�
 (The German UI shows `RICHTIG`/`FALSCH` instead of `CORRECT`/`WRONG`.)
 
 1. **Start** an exam — via the menu (`./start.sh`) or directly (`./start.sh 1..5`).
-   The time left is shown in the level prompt (`[L1/4 ⏱02:59:26] >>>`).
+   The time left is shown in the level prompt (`[L1/4 ⏱02:59:26 ●○○○ 0/100] >>>`).
 2. **Read** the assignment for level 1. It is shown in German or English — see
    **Switching the assignment language** above (default `en`; every subject ships
    both versions).
@@ -295,6 +299,12 @@ often. The first wrong attempt resets the streak. Data source: append-only event
 `state/analytics/*.md`; regenerate manually with `make reports` (also runs automatically
 via `./start.sh` after each exam).
 
+Right after each exam, `start.sh` also prints a **one-line summary** per suite
+(exams, attempts, ✓/✗/⏰, average score, top failure reasons) — the same data on
+demand: `python3 tools/error_report.py --summary`. The `--list` output
+(`./start.sh --list`) additionally marks mastered subjects with a 🔥xN streak
+badge.
+
 Event log lines are Markdown table rows (`time | suite | level | subject | result | reason`)
 with human-readable timestamps (`YYYY-MM-DD HH:MM:SS`) and status icons in `result`
 (✅ PASS · ❌ FAIL · ⏰ TIMEOUT · 🏁 EXAM_END). The `EXAM_END` reason names how the exam
@@ -311,7 +321,8 @@ Details: [tools/README.md](tools/README.md).
 - 3-hour overall timer across all levels (`EXAM_TIME=<seconds>` to change), `q` = quit.
 - All-or-nothing grading per question; every finished run saves a result file.
 - A new exam run automatically clears the previous attempt (the exam's folder
-  under `WORK/`, `state/exam.state`, `state/result_*.txt`) — starts empty.
+  under `WORK/`, `state/exam.state`; old `state/result_*.txt` files are moved
+  to `state/history/` as a permanent record) — starts empty.
 - `EXAM_FORCE_LEVELn=<subject>` forces a specific subject — validated against
   that level's subject pool; an unknown name prints a warning and falls back to
   a random subject. Useful for practicing or debugging a single exercise.
@@ -319,7 +330,10 @@ Details: [tools/README.md](tools/README.md).
 ## ⏱️ Time display
 
 The time left is shown **once** — in the exam's own level prompt:
-`[L1/4 ⏱02:59:26] >>>`. There is no separate status line: concurrent writers on
+`[L1/4 ⏱02:59:26 ●○○○ 0/100] >>>`. The timer is colored green (≥ 50 % time
+left), yellow (≥ 20 %) and red + bold (< 20 %); at 25 % and 10 % remaining
+time a one-off warning line (with terminal bell) reminds you to pick up the
+pace. There is no separate status line: concurrent writers on
 the same terminal would interleave with exam output (merged lines, cursor jumps).
 The 3 h timer runs continuously — also while you edit in a second terminal or
 VS Code (by design: realistic exam conditions).
@@ -421,8 +435,10 @@ subjects scraped from the site need a few manual entries first — details in
 
 - **No colors?** Colors need a real TTY and no `NO_COLOR` environment variable —
   piped or redirected output stays plain by design.
-- **Reset the error analysis / streaks?** Delete `state/analytics/*.md` — the
-  next exam starts fresh.
+- **Reset the attempt state?** `./start.sh 8` (or `./start.sh reset`) wipes
+  `state/exam.state`, the result files and `WORK/` of all five exams — the
+  analytics/streak logs and `state/history/` are kept. To also reset the error
+  analysis, delete `state/analytics/*.md`.
 - **Switch the assignment language?** `EXAM_LANG=en|de ./start.sh` (or answer
   the startup question) — the choice also switches all UI texts.
 - **My solution scored 0 despite looking fine?** An infinite loop or hang in
