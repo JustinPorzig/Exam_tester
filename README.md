@@ -349,6 +349,12 @@ All variables are passed through by `start.sh` and work in every exam:
 | `EXAM_GRADE_TIMEOUT` | `120` | timeout per grading run in seconds (kills infinite loops → 0 points, exam continues) |
 | `EXAM_CFLAGS` | `-Wall -Wextra -Werror` | C exam only: extra compiler flags for harness **and** candidate |
 | `EXAM_WORK_ROOT` | `<repo>/WORK/<exam>` | candidate-code storage — set per exam by `start.sh`; export to override |
+| `EXAM_CLEAR_SCREEN` | `1` | clear the screen between levels (from level 2 on); `0` disables |
+| `EXAM_FORCE_LEVELn` | – | force a single subject for level `n` (e.g. `EXAM_FORCE_LEVEL1=first_word`; validated against the subject pool) |
+
+> **All options at a glance:** `./start.sh --help` (or `-h`) prints a compact
+> bilingual overview of every CLI argument, environment variable, and the
+> persistent config file (`~/.config/exam-tester/config`).
 
 ## ✅ Verify your environment
 
