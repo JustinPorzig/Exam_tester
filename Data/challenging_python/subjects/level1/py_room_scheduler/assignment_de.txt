@@ -1,16 +1,16 @@
 Assignment name  : py_room_scheduler
 Expected files   : py_room_scheduler.py
 --------------------------------------------------------------------------------
-Schreibe eine Funktion, die die minimale Anzahl an Besprechungsraeumen bestimmt, die noetig sind, um eine Liste von Zeitintervallen ohne Ueberschneidung zu planen, und die Meetings den Raeumen zuweist.
+Schreibe eine Funktion, die die minimale Anzahl an Besprechungsräumen bestimmt, die nötig sind, um eine Liste von Zeitintervallen ohne Überschneidung zu planen, und die Meetings den Räumen zuweist.
 
 Jedes Meeting wird als Liste von zwei Ganzzahlen `[start_time, end_time]` dargestellt.
 
 Die Funktion muss:
-- Die Meetings nach Startzeit sortieren und sie nacheinander freien Raeumen zuweisen.
-- Ein Dictionary mit folgenden Schluesseln zurueckgeben:
-  - `"rooms_needed"`: die ganzzahlige Anzahl benoetigter Raeume.
+- Die Meetings nach Startzeit sortieren und sie nacheinander freien Räumen zuweisen.
+- Ein Dictionary mit folgenden Schlüsseln zurückgeben:
+  - `"rooms_needed"`: die ganzzahlige Anzahl benötigter Räume.
   - `"room_assignments"`: ein Dictionary, das jeder Ganzzahl `room_id` (beginnend bei `0`) die Liste der diesem Raum zugewiesenen Meetings (`list[list[int]]`) zuordnet.
-- Bei einer leeren Eingabeliste `{"rooms_needed": 0, "room_assignments": {}}` zurueckgeben.
+- Bei einer leeren Eingabeliste `{"rooms_needed": 0, "room_assignments": {}}` zurückgeben.
 
 Funktions-Signatur:
 def py_room_scheduler(meetings: list[list[int]]) -> dict[str, Any]:

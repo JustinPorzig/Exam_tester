@@ -1,10 +1,11 @@
 Assignment name  : py_cryptic_sorter
 Expected files   : py_cryptic_sorter.py
 --------------------------------------------------------------------------------
-Schreibe eine Funktion, die eine Liste von Strings mit dreistufiger Priorität sortiert:
+Schreibe eine Funktion, die eine Liste von Strings nach mehreren Kriterien sortiert:
 1. Primär: nach Länge (aufsteigend)
 2. Sekundär: lexikographisch (alphabetisch, ohne Groß-/Kleinschreibung, aufsteigend)
 3. Tertiär: nach Anzahl der Vokale (aufsteigend bei gleicher Länge und lexikalischer Gleichheit)
+4. Gleichstehende Strings erscheinen in derselben Reihenfolge wie in der Eingabeliste.
 
 Die Funktion muss:
 - Leere Strings und leere Listen verarbeiten
@@ -16,12 +17,7 @@ Die Funktion muss:
 Funktions-Signatur:
 def cryptic_sorter(strings: list[str]) -> list[str]:
 
-The function should return the sorted list.
-
-Your function must handle:
-  - Empty strings and empty lists
-  - Mixed case strings (treat as lowercase for sorting)
-  - Special characters (ignore for vowel counting)
+Die Funktion gibt die sortierte Liste zurück.
 
 Beispiele:
   cryptic_sorter(["apple","cat","banana","dog","elephant"])  ->  ["cat","dog","apple","banana","elephant"]

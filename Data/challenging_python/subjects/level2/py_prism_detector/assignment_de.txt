@@ -14,9 +14,9 @@ Die Richtungen und ihre Codes sind:
 - `"D2-"`: Diagonal (unten-links nach oben-rechts)
 
 Die Funktion muss:
-- Ein Raster aus Strings `grid` (kann rechteckig sein; Zeilenanzahl und Zeilenlaenge muessen nicht gleich sein) und ein Zielmuster `pattern` (dessen Laenge nicht mit den Rasterdimensionen uebereinstimmen muss) entgegennehmen.
-- Fuer jeden Treffer eine Liste von Tupeln `(row, col, direction_code)` zurueckgeben, wobei `row` der Zeilenindex und `col` der Spaltenindex des ersten Zeichens ist.
-- Eine leere Liste `[]` zurueckgeben, wenn `grid` oder `pattern` leer ist.
+- Ein Raster aus Strings `grid` (kann rechteckig sein; Zeilenanzahl und Zeilenlänge müssen nicht gleich sein) und ein Zielmuster `pattern` (dessen Länge nicht mit den Rasterdimensionen übereinstimmen muss) entgegennehmen.
+- Für jeden Treffer eine Liste von Tupeln `(row, col, direction_code)` zurückgeben, wobei `row` der Zeilenindex und `col` der Spaltenindex des ersten Zeichens ist.
+- Eine leere Liste `[]` zurückgeben, wenn `grid` oder `pattern` leer ist.
 
 Funktions-Signatur:
 def prism_detector(grid: list[str], pattern: str):
